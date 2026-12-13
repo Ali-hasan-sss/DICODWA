@@ -29,7 +29,9 @@ function extFromName(filename: string, allowed: string[]): string | null {
 }
 
 function localHeroFile(urlPath: string): string | null {
-  if (!urlPath.startsWith("/uploads/hero/") || urlPath.includes("..")) return null;
+  const stored =
+    urlPath.startsWith("/uploads/hero/") || urlPath.startsWith("/api/uploads/hero/");
+  if (!stored || urlPath.includes("..")) return null;
   return path.join(process.cwd(), "public", "uploads", "hero", path.basename(urlPath));
 }
 
@@ -101,7 +103,7 @@ export async function POST(request: Request) {
       }
       const name = `hero-video-${slide.id}-${Date.now()}.${ext}`;
       await fs.writeFile(path.join(dir, name), Buffer.from(await video.arrayBuffer()));
-      slide.video = `/uploads/hero/${name}`;
+      slide.video = `/api/uploads/hero/${name}`;
     } else if (videoUrl) {
       if (!isSafeMediaUrl(videoUrl)) {
         return NextResponse.json({ error: "bad_url" }, { status: 400 });
@@ -120,7 +122,7 @@ export async function POST(request: Request) {
       const storedExt = ext === "jpeg" ? "jpg" : ext;
       const name = `hero-image-${slide.id}-${Date.now()}.${storedExt}`;
       await fs.writeFile(path.join(dir, name), Buffer.from(await image.arrayBuffer()));
-      slide.image = `/uploads/hero/${name}`;
+      slide.image = `/api/uploads/hero/${name}`;
       slide.media = "image";
     } else if (imageUrl) {
       if (!isSafeMediaUrl(imageUrl)) {
@@ -140,7 +142,7 @@ export async function POST(request: Request) {
       const storedExt = ext === "jpeg" ? "jpg" : ext;
       const name = `hero-poster-${slide.id}-${Date.now()}.${storedExt}`;
       await fs.writeFile(path.join(dir, name), Buffer.from(await poster.arrayBuffer()));
-      slide.poster = `/uploads/hero/${name}`;
+      slide.poster = `/api/uploads/hero/${name}`;
     } else if (posterUrl) {
       if (!isSafeMediaUrl(posterUrl)) {
         return NextResponse.json({ error: "bad_url" }, { status: 400 });
@@ -164,7 +166,9 @@ async function removeOrphans(dir: string, slides: HeroSlide[], previous: HeroSli
   const keep = new Set<string>();
   for (const slide of slides) {
     for (const url of [slide.video, slide.image, slide.poster]) {
-      if (url.startsWith("/uploads/hero/")) keep.add(path.basename(url));
+      if (url.startsWith("/uploads/hero/") || url.startsWith("/api/uploads/hero/")) {
+        keep.add(path.basename(url));
+      }
     }
   }
   const owned = new Set<string>();

@@ -595,6 +595,7 @@ body:has(.admin-page) .site-nav.overlay .nav-logo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  pointer-events: none;
 }
 
 .hero-desk-empty {
@@ -796,14 +797,41 @@ body:has(.admin-page) .site-nav.overlay .nav-logo img {
   cursor: pointer;
 }
 
+.hero-desk-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid rgba(134, 115, 63, 0.28);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.hero-desk-panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hero-desk-picked {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.hero-desk-field {
+  width: 100%;
+}
+
 .admin-page .hero-desk .hero-desk-file {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+  position: static;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  overflow: visible;
+  clip: auto;
 }
 
 .hero-desk-hint {

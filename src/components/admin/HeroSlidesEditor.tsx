@@ -3,6 +3,7 @@
 import { FormEvent, PointerEvent, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { HeroPlayback, HeroSlide } from "@/lib/types";
+import { playableMediaUrl } from "@/lib/hero-slides";
 
 type Draft = HeroSlide & {
   videoFile?: File | null;
@@ -20,7 +21,7 @@ type Lang = "en" | "ar";
 function emptySlide(): Draft {
   return {
     id: `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    media: "image",
+    media: "video",
     video: "",
     image: "",
     poster: "",
@@ -51,9 +52,9 @@ function SlideMedia({ slide, playing }: { slide: Draft; playing?: boolean }) {
   const imageUrl = useObjectUrl(slide.imageFile);
   const videoUrl = useObjectUrl(slide.videoFile);
   const posterUrl = useObjectUrl(slide.posterFile);
-  const image = imageUrl || slide.image;
-  const video = videoUrl || slide.video;
-  const poster = posterUrl || slide.poster;
+  const image = imageUrl || playableMediaUrl(slide.image);
+  const video = videoUrl || playableMediaUrl(slide.video);
+  const poster = posterUrl || playableMediaUrl(slide.poster);
 
   if (slide.media === "image" && (image || poster)) {
     return <img className="hero-desk-media" src={image || poster} alt="" draggable={false} />;
@@ -398,55 +399,84 @@ export function HeroSlidesEditor({ initialSlides, initialPlayback }: Props) {
           </div>
         </div>
 
-        <div className="hero-desk-files">
-          {active.media === "image" ? (
-            <>
-              <label className="hero-desk-glass">
-                {t("replaceFile")}
-                <input
-                  className="hero-desk-file"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                  onChange={(e) => update(active.id, { imageFile: e.target.files?.[0] || null })}
-                />
-              </label>
-              <input
-                className="hero-desk-url"
-                placeholder={t("heroImageUrl")}
-                value={active.image}
-                onChange={(e) => update(active.id, { image: e.target.value })}
-              />
-            </>
-          ) : (
-            <>
-              <label className="hero-desk-glass">
-                {t("replaceFile")}
-                <input
-                  className="hero-desk-file"
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                  onChange={(e) => update(active.id, { videoFile: e.target.files?.[0] || null })}
-                />
-              </label>
-              <input
-                className="hero-desk-url"
-                placeholder={t("heroVideoUrl")}
-                value={active.video}
-                onChange={(e) => update(active.id, { video: e.target.value })}
-              />
-              <label className="hero-desk-glass">
-                {t("heroPoster")}
-                <input
-                  className="hero-desk-file"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                  onChange={(e) => update(active.id, { posterFile: e.target.files?.[0] || null })}
-                />
-              </label>
-            </>
+      </section>
+
+      <div className="hero-desk-panel">
+        <div className="hero-desk-panel-row">
+          <div className="media-choice" role="group" aria-label={t("slideMedia")}>
+            <button
+              type="button"
+              className="btn-primary"
+              aria-pressed={active.media !== "image"}
+              onClick={() => update(active.id, { media: "video" })}
+            >
+              {t("mediaVideo")}
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              aria-pressed={active.media === "image"}
+              onClick={() => update(active.id, { media: "image" })}
+            >
+              {t("mediaImage")}
+            </button>
+          </div>
+          {slides.length > 1 && (
+            <button type="button" className="btn-primary" onClick={() => removeSlide(active.id)}>
+              {t("removeSlide")}
+            </button>
           )}
         </div>
-      </section>
+        {active.media === "image" ? (
+          <>
+            <label className="admin-file">
+              <span>{t("replaceFile")}</span>
+              <input
+                key={`${active.id}-image`}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                onChange={(e) => update(active.id, { imageFile: e.target.files?.[0] || null })}
+              />
+            </label>
+            {active.imageFile && <p className="hero-desk-picked">{active.imageFile.name}</p>}
+            <input
+              className="hero-desk-field"
+              placeholder={t("heroImageUrl")}
+              value={active.image}
+              onChange={(e) => update(active.id, { image: e.target.value })}
+            />
+          </>
+        ) : (
+          <>
+            <label className="admin-file">
+              <span>{t("replaceFile")}</span>
+              <input
+                key={`${active.id}-video`}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                onChange={(e) => update(active.id, { videoFile: e.target.files?.[0] || null })}
+              />
+            </label>
+            {active.videoFile && <p className="hero-desk-picked">{active.videoFile.name}</p>}
+            <input
+              className="hero-desk-field"
+              placeholder={t("heroVideoUrl")}
+              value={active.video}
+              onChange={(e) => update(active.id, { video: e.target.value })}
+            />
+            <label className="admin-file">
+              <span>{t("heroPoster")}</span>
+              <input
+                key={`${active.id}-poster`}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                onChange={(e) => update(active.id, { posterFile: e.target.files?.[0] || null })}
+              />
+            </label>
+            {active.posterFile && <p className="hero-desk-picked">{active.posterFile.name}</p>}
+          </>
+        )}
+      </div>
 
       <p className="hero-desk-hint">{t("dragHint")}</p>
       <div

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { playableMediaUrl } from "@/lib/hero-slides";
 
 export type HeroSlideView = {
   id: string;
@@ -23,14 +24,6 @@ type Props = {
   slideLabel: string;
   scrim: string;
 };
-
-function videoType(src: string): string | undefined {
-  const clean = src.split("?")[0].toLowerCase();
-  if (clean.endsWith(".mp4")) return "video/mp4";
-  if (clean.endsWith(".webm")) return "video/webm";
-  if (clean.endsWith(".mov")) return "video/quicktime";
-  return undefined;
-}
 
 export function HeroStage({
   slides,
@@ -98,24 +91,24 @@ export function HeroStage({
           {slide.media === "image" && (slide.image || slide.poster) ? (
             <img
               className="fs-hero-video"
-              src={slide.image || slide.poster}
+              src={playableMediaUrl(slide.image || slide.poster)}
               alt=""
             />
           ) : slide.media !== "image" && slide.video ? (
             <video
+              key={playableMediaUrl(slide.video)}
               ref={(node) => {
                 videoRefs.current[i] = node;
               }}
               className="fs-hero-video"
+              src={playableMediaUrl(slide.video)}
+              poster={slide.poster ? playableMediaUrl(slide.poster) : undefined}
               autoPlay={i === index}
               muted
               loop
               playsInline
               preload={i === index ? "auto" : "metadata"}
-              poster={slide.poster || undefined}
-            >
-              <source src={slide.video} type={videoType(slide.video)} />
-            </video>
+            />
           ) : (
             <div
               className="fs-hero-fallback"

@@ -55,6 +55,7 @@ export function isSafeMediaUrl(value: string): boolean {
     value.startsWith("/uploads/hero/") ||
     value.startsWith("/uploads/backgrounds/") ||
     value.startsWith("/uploads/showcase/") ||
+    value.startsWith("/api/uploads/") ||
     value.startsWith("/images/")
   ) {
     return !value.includes("..");
@@ -65,6 +66,11 @@ export function isSafeMediaUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function playableMediaUrl(value: string): string {
+  if (value.startsWith("/uploads/")) return `/api/uploads/${value.slice("/uploads/".length)}`;
+  return value;
 }
 
 export function isSafeHref(value: string): boolean {
