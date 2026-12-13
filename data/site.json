@@ -2,7 +2,9 @@
   "heroSlides": [
     {
       "id": "slide-default",
+      "media": "video",
       "video": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+      "image": "",
       "poster": "",
       "title": {
         "en": "DICODWA",
@@ -30,6 +32,10 @@
       ]
     }
   ],
+  "heroPlayback": {
+    "autoplay": true,
+    "intervalSeconds": 7
+  },
   "backgrounds": [
     {
       "id": "hero",
@@ -70,6 +76,14 @@
       "poster": "",
       "overlayColor": "#f0cd5a",
       "overlayOpacity": 50
+    },
+    {
+      "id": "detail",
+      "video": "",
+      "image": "/images/parallax-bg-01.jpg",
+      "poster": "",
+      "overlayColor": "#000000",
+      "overlayOpacity": 62
     }
   ],
   "showcase": {
@@ -135,5 +149,6 @@
         }
       }
     ]
-  }
+  },
+  "whatsapp": ""
 }

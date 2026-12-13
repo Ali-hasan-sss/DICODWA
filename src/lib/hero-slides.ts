@@ -1,4 +1,4 @@
-import type { HeroButton, HeroSlide, LocalizedString } from "./types";
+import type { HeroButton, HeroMedia, HeroPlayback, HeroSlide, LocalizedString } from "./types";
 
 export const DEFAULT_HERO_VIDEO =
   "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
@@ -6,11 +6,30 @@ export const DEFAULT_HERO_VIDEO =
 const MAX_SLIDES = 8;
 const MAX_BUTTONS = 4;
 
+export const DEFAULT_PLAYBACK: HeroPlayback = {
+  autoplay: true,
+  intervalSeconds: 7,
+};
+
+export function normalizePlayback(raw: unknown): HeroPlayback {
+  const source = raw && typeof raw === "object" ? (raw as Partial<HeroPlayback>) : {};
+  const parsed = Number(source.intervalSeconds);
+  const intervalSeconds = Number.isFinite(parsed)
+    ? Math.min(120, Math.max(2, Math.round(parsed)))
+    : DEFAULT_PLAYBACK.intervalSeconds;
+  return {
+    autoplay: source.autoplay !== false,
+    intervalSeconds,
+  };
+}
+
 export function defaultHeroSlides(): HeroSlide[] {
   return [
     {
       id: "slide-default",
+      media: "video",
       video: DEFAULT_HERO_VIDEO,
+      image: "",
       poster: "",
       title: { en: "DICODWA", ar: "DICODWA" },
       subtitle: {
@@ -89,14 +108,28 @@ export function sanitizeSlides(raw: unknown): HeroSlide[] {
     const id = text(source.id, 40).replace(/[^a-zA-Z0-9_-]/g, "");
     if (!id) continue;
     const video = text(source.video, 500);
+    const image = text(source.image, 500);
     const poster = text(source.poster, 500);
+    const safeVideo = video && isSafeMediaUrl(video) ? video : "";
+    const safeImage = image && isSafeMediaUrl(image) ? image : "";
+    const safePoster = poster && isSafeMediaUrl(poster) ? poster : "";
+    const media: HeroMedia =
+      source.media === "image" || source.media === "video"
+        ? source.media
+        : safeVideo
+          ? "video"
+          : safeImage || safePoster
+            ? "image"
+            : "video";
     const buttons = Array.isArray(source.buttons)
       ? source.buttons.map(button).filter((entry): entry is HeroButton => !!entry).slice(0, MAX_BUTTONS)
       : [];
     slides.push({
       id,
-      video: video && isSafeMediaUrl(video) ? video : "",
-      poster: poster && isSafeMediaUrl(poster) ? poster : "",
+      media,
+      video: safeVideo,
+      image: media === "image" && !safeImage && safePoster ? safePoster : safeImage,
+      poster: safePoster,
       title: pair(source.title, 160),
       subtitle: pair(source.subtitle, 400),
       buttons,

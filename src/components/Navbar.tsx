@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/routing";
+import logo from "../../public/images/logo.png";
 
 export function Navbar() {
   const t = useTranslations("nav");
@@ -43,7 +44,8 @@ export function Navbar() {
     router.replace(pathname, { locale: next });
   };
 
-  const solid = scrolled || open;
+  const onHero = pathname === "/";
+  const solid = scrolled || open || !onHero;
 
   const navItems = [
     { href: "/#home", label: t("home") },
@@ -58,13 +60,7 @@ export function Navbar() {
     <header className={`site-nav ${solid ? "solid" : "overlay"}`}>
       <div className="nav-container">
         <Link href="/" className="nav-logo" onClick={() => setOpen(false)}>
-          <Image
-            src="/images/logo.png"
-            alt="DICODWA"
-            width={160}
-            height={160}
-            priority
-          />
+          <Image src={logo} alt="DICODWA" priority />
         </Link>
 
         <ul className={`nav-links ${open ? "open" : ""}`}>

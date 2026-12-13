@@ -20,7 +20,7 @@ export type Artwork = {
   id: string;
   title: LocalizedString;
   description: LocalizedString;
-  price: number;
+  price: number | null;
   currency: string;
   /** Cover image used in grids and cards */
   image: string;
@@ -60,13 +60,22 @@ export type HeroButton = {
   href: string;
 };
 
+export type HeroMedia = "video" | "image";
+
 export type HeroSlide = {
   id: string;
+  media: HeroMedia;
   video: string;
+  image: string;
   poster: string;
   title: LocalizedString;
   subtitle: LocalizedString;
   buttons: HeroButton[];
+};
+
+export type HeroPlayback = {
+  autoplay: boolean;
+  intervalSeconds: number;
 };
 
 export type SectionId = "hero" | "about" | "homeGallery" | "contact" | "gallery" | "detail";
@@ -99,8 +108,11 @@ export type ShowcaseSection = {
 
 export type SiteSettings = {
   heroSlides: HeroSlide[];
+  heroPlayback: HeroPlayback;
   backgrounds: SectionBackground[];
   showcase: ShowcaseSection;
+  /** International WhatsApp number, digits only. Empty hides the inquiry button. */
+  whatsapp: string;
 };
 
 export type MessageTree = {

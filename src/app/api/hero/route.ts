@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
-import { isSafeHref, isSafeMediaUrl, sanitizeSlides } from "@/lib/hero-slides";
+import { isSafeHref, isSafeMediaUrl, normalizePlayback, sanitizeSlides } from "@/lib/hero-slides";
 import { getSiteSettings, saveSiteSettings } from "@/lib/store";
 import type { HeroSlide } from "@/lib/types";
 
@@ -55,8 +55,16 @@ export async function POST(request: Request) {
   if (Array.isArray(parsed)) {
     for (const item of parsed) {
       if (!item || typeof item !== "object") continue;
-      const slide = item as { video?: unknown; poster?: unknown; buttons?: { href?: unknown }[] };
+      const slide = item as {
+        video?: unknown;
+        image?: unknown;
+        poster?: unknown;
+        buttons?: { href?: unknown }[];
+      };
       if (slide.video && !isSafeMediaUrl(String(slide.video))) {
+        return NextResponse.json({ error: "bad_url" }, { status: 400 });
+      }
+      if (slide.image && !isSafeMediaUrl(String(slide.image))) {
         return NextResponse.json({ error: "bad_url" }, { status: 400 });
       }
       if (slide.poster && !isSafeMediaUrl(String(slide.poster))) {
@@ -78,8 +86,10 @@ export async function POST(request: Request) {
 
   for (const slide of slides) {
     const video = form.get(`video:${slide.id}`);
+    const image = form.get(`image:${slide.id}`);
     const poster = form.get(`poster:${slide.id}`);
     const videoUrl = String(form.get(`videoUrl:${slide.id}`) || "").trim();
+    const imageUrl = String(form.get(`imageUrl:${slide.id}`) || "").trim();
     const posterUrl = String(form.get(`posterUrl:${slide.id}`) || "").trim();
 
     if (video instanceof File && video.size > 0) {
@@ -97,6 +107,26 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "bad_url" }, { status: 400 });
       }
       slide.video = videoUrl;
+    }
+
+    if (image instanceof File && image.size > 0) {
+      const ext =
+        POSTER_EXT[image.type] ||
+        extFromName(image.name, ["jpg", "jpeg", "png", "webp"]);
+      if (!ext) return NextResponse.json({ error: "bad_image" }, { status: 400 });
+      if (image.size > MAX_POSTER_BYTES) {
+        return NextResponse.json({ error: "image_too_large" }, { status: 400 });
+      }
+      const storedExt = ext === "jpeg" ? "jpg" : ext;
+      const name = `hero-image-${slide.id}-${Date.now()}.${storedExt}`;
+      await fs.writeFile(path.join(dir, name), Buffer.from(await image.arrayBuffer()));
+      slide.image = `/uploads/hero/${name}`;
+      slide.media = "image";
+    } else if (imageUrl) {
+      if (!isSafeMediaUrl(imageUrl)) {
+        return NextResponse.json({ error: "bad_url" }, { status: 400 });
+      }
+      slide.image = imageUrl;
     }
 
     if (poster instanceof File && poster.size > 0) {
@@ -120,22 +150,26 @@ export async function POST(request: Request) {
   }
 
   const previous = await getSiteSettings();
-  await saveSiteSettings({ ...previous, heroSlides: slides });
+  const heroPlayback = normalizePlayback({
+    autoplay: String(form.get("autoplay") || "") === "1",
+    intervalSeconds: Number(form.get("intervalSeconds")),
+  });
+  await saveSiteSettings({ ...previous, heroSlides: slides, heroPlayback });
   await removeOrphans(dir, slides, previous.heroSlides);
 
-  return NextResponse.json({ heroSlides: slides });
+  return NextResponse.json({ heroSlides: slides, heroPlayback });
 }
 
 async function removeOrphans(dir: string, slides: HeroSlide[], previous: HeroSlide[]) {
   const keep = new Set<string>();
   for (const slide of slides) {
-    for (const url of [slide.video, slide.poster]) {
+    for (const url of [slide.video, slide.image, slide.poster]) {
       if (url.startsWith("/uploads/hero/")) keep.add(path.basename(url));
     }
   }
   const owned = new Set<string>();
   for (const slide of previous) {
-    for (const url of [slide.video, slide.poster]) {
+    for (const url of [slide.video, slide.image, slide.poster]) {
       const file = localHeroFile(url);
       if (file) owned.add(path.basename(file));
     }

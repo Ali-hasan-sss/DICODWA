@@ -7,6 +7,7 @@ import { SectionBackdrop } from "@/components/SectionBackdrop";
 import { getArtworkMedia } from "@/lib/artwork-media";
 import { defaultBackgrounds } from "@/lib/backgrounds";
 import { getArtworkById, getSiteSettings } from "@/lib/store";
+import { artworkPrice } from "@/lib/whatsapp";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -63,21 +64,30 @@ export default async function ArtworkDetailPage({ params }: Props) {
                 <span>{t("year")}</span>
                 <span>{art.year}</span>
               </li>
-              <li>
-                <span>{t("price")}</span>
-                <span>
-                  {art.status === "sold"
-                    ? t("sold")
-                    : `$${art.price} ${t("currency")}`}
-                </span>
-              </li>
+              {artworkPrice(art.price) !== null && (
+                <li>
+                  <span>{t("price")}</span>
+                  <span>
+                    {art.status === "sold"
+                      ? t("sold")
+                      : `$${art.price} ${t("currency")}`}
+                  </span>
+                </li>
+              )}
             </ul>
             {art.status === "available" && (
               <div className="detail-buy">
-                <p className="detail-price">
-                  ${art.price} {t("currency")}
-                </p>
-                <BuyButton artworkId={art.id} className="btn-buy" />
+                {artworkPrice(art.price) !== null && (
+                  <p className="detail-price">
+                    ${art.price} {t("currency")}
+                  </p>
+                )}
+                <BuyButton
+                  artworkId={art.id}
+                  title={art.title[lang]}
+                  whatsapp={site.whatsapp}
+                  className="btn-buy"
+                />
               </div>
             )}
           </div>

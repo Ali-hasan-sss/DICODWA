@@ -25,7 +25,7 @@ export default async function GalleryPage({ params }: Props) {
         <p className="section-subtitle" data-reveal="fade-up" data-delay="1">
           {t("subtitle")}
         </p>
-        <ArtworkGrid artworks={artworks} />
+        <ArtworkGrid artworks={artworks} whatsapp={site.whatsapp} />
       </div>
     </section>
   );

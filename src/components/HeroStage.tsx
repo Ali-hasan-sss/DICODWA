@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 export type HeroSlideView = {
   id: string;
+  media: "video" | "image";
   video: string;
+  image: string;
   poster: string;
   title: string;
   subtitle: string;
@@ -13,8 +15,8 @@ export type HeroSlideView = {
 
 type Props = {
   slides: HeroSlideView[];
-  muteLabel: string;
-  unmuteLabel: string;
+  autoplay: boolean;
+  intervalSeconds: number;
   playLabel: string;
   prevLabel: string;
   nextLabel: string;
@@ -22,31 +24,18 @@ type Props = {
   scrim: string;
 };
 
-function SpeakerIcon({ muted }: { muted: boolean }) {
-  if (muted) {
-    return (
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
-        <path
-          fill="currentColor"
-          d="M4 9v6h4l5 4V5L8 9H4zm13.6 3 2.2-2.2-1.4-1.4L16.2 10.6 14 8.4l-1.4 1.4L14.8 12 12.6 14.2l1.4 1.4 2.2-2.2 2.2 2.2 1.4-1.4L17.6 12z"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
-      <path
-        fill="currentColor"
-        d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a3.5 3.5 0 0 0-1.5-2.9v5.8a3.5 3.5 0 0 0 1.5-2.9zm2.5 0a6 6 0 0 0-2.5-4.9v1.8a4.2 4.2 0 0 1 0 6.2v1.8A6 6 0 0 0 18 12z"
-      />
-    </svg>
-  );
+function videoType(src: string): string | undefined {
+  const clean = src.split("?")[0].toLowerCase();
+  if (clean.endsWith(".mp4")) return "video/mp4";
+  if (clean.endsWith(".webm")) return "video/webm";
+  if (clean.endsWith(".mov")) return "video/quicktime";
+  return undefined;
 }
 
 export function HeroStage({
   slides,
-  muteLabel,
-  unmuteLabel,
+  autoplay,
+  intervalSeconds,
   playLabel,
   prevLabel,
   nextLabel,
@@ -55,7 +44,6 @@ export function HeroStage({
 }: Props) {
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const [index, setIndex] = useState(0);
-  const [muted, setMuted] = useState(true);
   const [reduce, setReduce] = useState(false);
   const count = slides.length;
   const active = slides[index] || slides[0];
@@ -71,27 +59,24 @@ export function HeroStage({
   useEffect(() => {
     videoRefs.current.forEach((el, i) => {
       if (!el) return;
-      el.muted = muted;
+      el.muted = true;
       if (i === index && !reduce) el.play().catch(() => {});
       else el.pause();
     });
-  }, [index, muted, reduce, slides]);
+  }, [index, reduce, slides]);
 
   useEffect(() => {
-    if (count < 2 || reduce) return;
-    const timer = window.setInterval(() => {
+    if (!autoplay || count < 2 || reduce) return;
+    const ms = Math.min(120, Math.max(2, intervalSeconds)) * 1000;
+    const timer = window.setTimeout(() => {
       setIndex((current) => (current + 1) % count);
-    }, 7000);
-    return () => window.clearInterval(timer);
-  }, [count, reduce, index]);
+    }, ms);
+    return () => window.clearTimeout(timer);
+  }, [autoplay, count, reduce, index, intervalSeconds]);
 
   function go(next: number) {
     if (!count) return;
     setIndex((next + count) % count);
-  }
-
-  function toggleMute() {
-    setMuted((value) => !value);
   }
 
   function play() {
@@ -110,7 +95,13 @@ export function HeroStage({
           className={`fs-hero-slide ${i === index ? "active" : ""}`}
           aria-hidden={i !== index}
         >
-          {slide.video ? (
+          {slide.media === "image" && (slide.image || slide.poster) ? (
+            <img
+              className="fs-hero-video"
+              src={slide.image || slide.poster}
+              alt=""
+            />
+          ) : slide.media !== "image" && slide.video ? (
             <video
               ref={(node) => {
                 videoRefs.current[i] = node;
@@ -123,7 +114,7 @@ export function HeroStage({
               preload={i === index ? "auto" : "metadata"}
               poster={slide.poster || undefined}
             >
-              <source src={slide.video} />
+              <source src={slide.video} type={videoType(slide.video)} />
             </video>
           ) : (
             <div
@@ -195,20 +186,9 @@ export function HeroStage({
         </>
       )}
 
-      {active.video && reduce && (
+      {active.media !== "image" && active.video && reduce && (
         <button type="button" className="fs-hero-play" onClick={play}>
           {playLabel}
-        </button>
-      )}
-      {active.video && (
-        <button
-          type="button"
-          className="fs-hero-sound"
-          onClick={toggleMute}
-          aria-pressed={!muted}
-          aria-label={muted ? unmuteLabel : muteLabel}
-        >
-          <SpeakerIcon muted={muted} />
         </button>
       )}
     </section>

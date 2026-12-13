@@ -1,8 +1,9 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { normalizeBackgrounds } from "./backgrounds";
-import { normalizeSlides } from "./hero-slides";
+import { normalizePlayback, normalizeSlides } from "./hero-slides";
 import { normalizeShowcase } from "./showcase";
+import { normalizeWhatsapp } from "./whatsapp";
 import type { Artwork, ContactMessage, Order, SiteSettings } from "./types";
 
 const dataDir = path.join(process.cwd(), "data");
@@ -102,23 +103,31 @@ export async function createMessage(
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const data = await readJson<Parameters<typeof normalizeSlides>[0] & { backgrounds?: unknown }>(
-      "site.json"
-    );
+    const data = await readJson<
+      Parameters<typeof normalizeSlides>[0] & {
+        backgrounds?: unknown;
+        heroPlayback?: unknown;
+        whatsapp?: unknown;
+      }
+    >("site.json");
     return {
       heroSlides: normalizeSlides(data),
+      heroPlayback: normalizePlayback(data.heroPlayback),
       backgrounds: normalizeBackgrounds(data.backgrounds),
       showcase: normalizeShowcase(
         data && typeof data === "object" && "showcase" in data
           ? (data as { showcase?: unknown }).showcase
           : undefined
       ),
+      whatsapp: normalizeWhatsapp(data.whatsapp),
     };
   } catch {
     return {
       heroSlides: normalizeSlides(null),
+      heroPlayback: normalizePlayback(null),
       backgrounds: normalizeBackgrounds(null),
       showcase: normalizeShowcase(undefined),
+      whatsapp: "",
     };
   }
 }

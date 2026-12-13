@@ -1,54 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { whatsappHref } from "@/lib/whatsapp";
 
 type Props = {
   artworkId: string;
+  title: string;
+  whatsapp: string;
   className?: string;
 };
 
-export function BuyButton({ artworkId, className }: Props) {
+export function BuyButton({ artworkId, title, whatsapp, className }: Props) {
   const t = useTranslations("gallery");
   const locale = useLocale();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const inquiry = t("whatsappInquiry", { title });
+  const [href, setHref] = useState<string | null>(() => whatsappHref(whatsapp, inquiry));
 
-  async function handleBuy() {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ artworkId, locale }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Error");
-        return;
-      }
-      if (data.url) {
-        window.location.href = data.url;
-      }
-    } catch {
-      setError("Error");
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    const page = `${window.location.origin}/${locale}/gallery/${artworkId}`;
+    setHref(whatsappHref(whatsapp, `${inquiry}\n${page}`));
+  }, [artworkId, inquiry, locale, whatsapp]);
+
+  if (!href) return null;
 
   return (
-    <div>
-      <button
-        type="button"
-        className={`btn-primary ${className || ""}`}
-        onClick={handleBuy}
-        disabled={loading}
-      >
-        {loading ? "..." : t("buy")}
-      </button>
-      {error && <p className="form-status err" style={{ marginTop: 8 }}>{error}</p>}
-    </div>
+    <a
+      className={`btn-primary ${className || ""}`}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {t("buy")}
+    </a>
   );
 }

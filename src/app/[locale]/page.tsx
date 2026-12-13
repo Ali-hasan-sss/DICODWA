@@ -52,7 +52,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("title"),
     description: t("description"),
-    icons: { icon: "/images/logo.png" },
   };
 }
 
@@ -70,7 +69,9 @@ export default async function HomePage({ params }: Props) {
   const lang = locale === "ar" ? "ar" : "en";
   const heroSlides = site.heroSlides.map((slide) => ({
     id: slide.id,
+    media: slide.media,
     video: slide.video,
+    image: slide.image,
     poster: slide.poster,
     title: slide.title[lang],
     subtitle: slide.subtitle[lang],
@@ -86,8 +87,8 @@ export default async function HomePage({ params }: Props) {
     <>
       <HeroStage
         slides={heroSlides}
-        muteLabel={t("hero.mute")}
-        unmuteLabel={t("hero.unmute")}
+        autoplay={site.heroPlayback.autoplay}
+        intervalSeconds={site.heroPlayback.intervalSeconds}
         playLabel={t("hero.play")}
         prevLabel={t("hero.previous")}
         nextLabel={t("hero.next")}
@@ -167,7 +168,7 @@ export default async function HomePage({ params }: Props) {
               {t("gallery.viewAll")}
             </Link>
           </div>
-          <ArtworkGrid artworks={featured} limit={6} layout="editorial" />
+          <ArtworkGrid artworks={featured} whatsapp={site.whatsapp} limit={6} layout="editorial" />
         </div>
       </section>
 

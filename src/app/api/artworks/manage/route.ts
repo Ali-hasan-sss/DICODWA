@@ -7,6 +7,7 @@ import {
 import { isAdminAuthenticated } from "@/lib/auth";
 import { buildArtworkMedia } from "@/lib/artwork-media";
 import type { Artwork } from "@/lib/types";
+import { artworkPrice } from "@/lib/whatsapp";
 import { randomUUID } from "crypto";
 
 export async function POST(request: Request) {
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     id: body.id || `aw-${randomUUID().slice(0, 8)}`,
     title: body.title,
     description: body.description,
-    price: Number(body.price),
+    price: artworkPrice(Number(body.price)),
     currency: body.currency || "usd",
     image: body.image,
     media,
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     createdAt: body.createdAt || new Date().toISOString(),
   };
 
-  if (!artwork.title?.en || !artwork.title?.ar || !artwork.image || !artwork.price) {
+  if (!artwork.title?.en || !artwork.title?.ar || !artwork.image) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
@@ -75,7 +76,7 @@ export async function PUT(request: Request) {
   const artwork: Artwork = {
     ...existing,
     ...body,
-    price: Number(body.price ?? existing.price),
+    price: artworkPrice(body.price === undefined ? existing.price : Number(body.price)),
     year: Number(body.year ?? existing.year),
     featured:
       body.featured !== undefined ? Boolean(body.featured) : existing.featured,

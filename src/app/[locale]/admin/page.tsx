@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import type { Artwork, ContactMessage, HeroSlide, LocaleCopy, Order, SectionBackground, ShowcaseSection } from "@/lib/types";
+import type { Artwork, ContactMessage, HeroPlayback, HeroSlide, LocaleCopy, Order, SectionBackground, ShowcaseSection } from "@/lib/types";
 import { buildArtworkMedia, mediaToFormFields } from "@/lib/artwork-media";
 import { BackgroundsEditor } from "@/components/admin/BackgroundsEditor";
 import { HeroSlidesEditor } from "@/components/admin/HeroSlidesEditor";
@@ -44,9 +44,15 @@ export default function AdminPage() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
+  const [heroPlayback, setHeroPlayback] = useState<HeroPlayback>({
+    autoplay: true,
+    intervalSeconds: 7,
+  });
   const [backgrounds, setBackgrounds] = useState<SectionBackground[]>([]);
   const [showcase, setShowcase] = useState<ShowcaseSection | null>(null);
   const [copy, setCopy] = useState<LocaleCopy | null>(null);
+  const [whatsapp, setWhatsapp] = useState("");
+  const [whatsappStatus, setWhatsappStatus] = useState("");
 
   const loadData = useCallback(async () => {
     const res = await fetch("/api/admin");
@@ -61,9 +67,11 @@ export default function AdminPage() {
     setOrders(data.orders || []);
     setMessages(data.messages || []);
     setHeroSlides(data.site?.heroSlides || []);
+    setHeroPlayback(data.site?.heroPlayback || { autoplay: true, intervalSeconds: 7 });
     setBackgrounds(data.site?.backgrounds || []);
     setShowcase(data.site?.showcase || null);
     setCopy(data.copy || null);
+    setWhatsapp(data.site?.whatsapp || "");
     setLoading(false);
   }, []);
 
@@ -104,7 +112,7 @@ export default function AdminPage() {
       titleAr: art.title.ar,
       descEn: art.description.en,
       descAr: art.description.ar,
-      price: String(art.price),
+      price: art.price ? String(art.price) : "",
       image: art.image,
       galleryImages: fields.galleryImages,
       galleryVideos: fields.galleryVideos,
@@ -130,7 +138,7 @@ export default function AdminPage() {
       id: form.id || undefined,
       title: { en: form.titleEn, ar: form.titleAr },
       description: { en: form.descEn, ar: form.descAr },
-      price: Number(form.price),
+      price: form.price.trim() ? Number(form.price) : null,
       image: form.image,
       media,
       medium: { en: form.mediumEn, ar: form.mediumAr },
@@ -264,7 +272,11 @@ export default function AdminPage() {
           </header>
 
       {tab === "hero" && heroSlides.length > 0 && (
-        <HeroSlidesEditor key={heroSlides.map((slide) => slide.id).join("-")} initialSlides={heroSlides} />
+        <HeroSlidesEditor
+          key={`${heroSlides.map((slide) => slide.id).join("-")}-${heroPlayback.autoplay}-${heroPlayback.intervalSeconds}`}
+          initialSlides={heroSlides}
+          initialPlayback={heroPlayback}
+        />
       )}
 
       {tab === "backgrounds" && backgrounds.length > 0 && (
@@ -279,6 +291,49 @@ export default function AdminPage() {
 
       {tab === "artworks" && (
         <>
+          <form
+            className="admin-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setWhatsappStatus("");
+              const res = await fetch("/api/whatsapp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ whatsapp }),
+              });
+              const body = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                setWhatsappStatus(body.error || "error");
+                return;
+              }
+              setWhatsapp(body.whatsapp || "");
+              setWhatsappStatus("saved");
+            }}
+          >
+            <h2 className="admin-block-title">{t("whatsappTitle")}</h2>
+            <p className="form-status">{t("whatsappHelp")}</p>
+            <label className="admin-field">
+              <span>{t("whatsappNumber")}</span>
+              <input
+                value={whatsapp}
+                inputMode="tel"
+                placeholder="9677xxxxxxx"
+                onChange={(e) => setWhatsapp(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="btn-primary">
+              {t("whatsappSave")}
+            </button>
+            {whatsappStatus && (
+              <p className={`form-status ${whatsappStatus === "saved" ? "ok" : "err"}`}>
+                {whatsappStatus === "saved"
+                  ? t("whatsappSaved")
+                  : whatsappStatus === "bad_number"
+                    ? t("whatsappBad")
+                    : t("whatsappError")}
+              </p>
+            )}
+          </form>
           <form id="artwork-form" className="admin-form" onSubmit={saveArtwork}>
             <h2 className="admin-kicker">{form.id ? t("edit") : t("add")}</h2>
             {form.image && (
@@ -328,10 +383,11 @@ export default function AdminPage() {
                 <span>{t("price")}</span>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
+                  step="0.01"
                   value={form.price}
+                  placeholder={t("priceOptional")}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  required
                 />
               </label>
               <label className="admin-field">
@@ -449,7 +505,8 @@ export default function AdminPage() {
                 <div className="admin-work-body">
                   <h3>{locale === "ar" ? art.title.ar : art.title.en}</h3>
                   <p>
-                    ${art.price} · {art.status === "sold" ? t("sold") : t("available")}
+                    {art.price ? `$${art.price} · ` : ""}
+                    {art.status === "sold" ? t("sold") : t("available")}
                   </p>
                   <div className="admin-work-actions">
                     <button type="button" className="btn-primary" onClick={() => editArtwork(art)}>

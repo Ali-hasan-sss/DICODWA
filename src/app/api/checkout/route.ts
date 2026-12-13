@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createOrder, getArtworkById } from "@/lib/store";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { artworkPrice } from "@/lib/whatsapp";
 
 export async function POST(request: Request) {
   try {
@@ -21,6 +22,11 @@ export async function POST(request: Request) {
     }
     if (artwork.status !== "available") {
       return NextResponse.json({ error: "Artwork is not available" }, { status: 400 });
+    }
+
+    const price = artworkPrice(artwork.price);
+    if (price === null) {
+      return NextResponse.json({ error: "Artwork has no price" }, { status: 400 });
     }
 
     if (!isStripeConfigured()) {
@@ -45,7 +51,7 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: artwork.currency || "usd",
-            unit_amount: Math.round(artwork.price * 100),
+            unit_amount: Math.round(price * 100),
             product_data: {
               name: title,
               description: artwork.description[locale === "ar" ? "ar" : "en"],
@@ -67,7 +73,7 @@ export async function POST(request: Request) {
       id: `ord-${randomUUID().slice(0, 8)}`,
       artworkId: artwork.id,
       artworkTitle: title,
-      amount: artwork.price,
+      amount: price,
       currency: artwork.currency || "usd",
       customerEmail: null,
       stripeSessionId: session.id,
