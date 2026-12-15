@@ -1,552 +1,670 @@
 "use client";
 
-import { FormEvent, PointerEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { isSafeHref, playableMediaUrl } from "@/lib/hero-slides";
+import { ButtonSpinner, pushToast } from "@/components/Toast";
 import type { HeroPlayback, HeroSlide } from "@/lib/types";
-import { playableMediaUrl } from "@/lib/hero-slides";
-
-type Draft = HeroSlide & {
-  videoFile?: File | null;
-  imageFile?: File | null;
-  posterFile?: File | null;
-};
 
 type Props = {
   initialSlides: HeroSlide[];
   initialPlayback: HeroPlayback;
+  onUpdate?: (slides: HeroSlide[], playback: HeroPlayback) => void;
 };
 
 type Lang = "en" | "ar";
+type EditTarget = { kind: "title" } | { kind: "subtitle" } | { kind: "button"; index: number };
 
-function emptySlide(): Draft {
+function emptySlide(): HeroSlide {
   return {
     id: `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    media: "video",
+    media: "image",
     video: "",
     image: "",
     poster: "",
     title: { en: "", ar: "" },
     subtitle: { en: "", ar: "" },
     buttons: [{ label: { en: "", ar: "" }, href: "#gallery" }],
-    videoFile: null,
-    imageFile: null,
-    posterFile: null,
   };
 }
 
-function useObjectUrl(file?: File | null) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file) {
-      setUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file]);
-  return url;
+function hasBackground(slide: HeroSlide) {
+  return slide.media === "image" ? Boolean(slide.image || slide.poster) : Boolean(slide.video);
 }
 
-function SlideMedia({ slide, playing }: { slide: Draft; playing?: boolean }) {
-  const imageUrl = useObjectUrl(slide.imageFile);
-  const videoUrl = useObjectUrl(slide.videoFile);
-  const posterUrl = useObjectUrl(slide.posterFile);
-  const image = imageUrl || playableMediaUrl(slide.image);
-  const video = videoUrl || playableMediaUrl(slide.video);
-  const poster = posterUrl || playableMediaUrl(slide.poster);
-
-  if (slide.media === "image" && (image || poster)) {
-    return <img className="hero-desk-media" src={image || poster} alt="" draggable={false} />;
-  }
-  if (slide.media !== "image" && video) {
-    return (
-      <video
-        className="hero-desk-media"
-        src={video}
-        poster={poster || undefined}
-        muted
-        playsInline
-        loop={playing}
-        autoPlay={playing}
-        preload={playing ? "auto" : "metadata"}
-        draggable={false}
-      />
-    );
-  }
+function PencilIcon() {
   return (
-    <div
-      className="hero-desk-media hero-desk-empty"
-      style={{ backgroundImage: "url('/images/parallax-bg-01.jpg')" }}
-    />
+    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+      />
+    </svg>
   );
 }
 
-export function HeroSlidesEditor({ initialSlides, initialPlayback }: Props) {
+function PlusIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+      <path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
+    </svg>
+  );
+}
+
+function ImageIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v7.2l3.4-3.1 2.8 2.5 3.2-3.4L19 14.6V7H5zm0 10h14v.2l-5.2-4.6-3.1 3.3-2.7-2.4L5 16.4V17zm3.2-6.2a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z"
+      />
+    </svg>
+  );
+}
+
+function VideoIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      <path fill="currentColor" d="M4 6h11a2 2 0 0 1 2 2v1.2l3-1.7v9l-3-1.7V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      <path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v8h-2V9zm4 0h2v8h-2V9zM7 9h2v8H7V9z" />
+    </svg>
+  );
+}
+
+function Chevron({ dir }: { dir: "start" | "end" }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+      {dir === "end" ? (
+        <path fill="currentColor" d="m8.6 4.6 1.4-1.4L18.8 12 10 20.8l-1.4-1.4L16 12z" />
+      ) : (
+        <path fill="currentColor" d="M15.4 4.6 8 12l7.4 7.4-1.4 1.4L5.2 12 14 3.2z" />
+      )}
+    </svg>
+  );
+}
+
+export function HeroSlidesEditor({ initialSlides, initialPlayback, onUpdate }: Props) {
   const t = useTranslations("admin");
   const locale = useLocale();
-  const [slides, setSlides] = useState<Draft[]>(
-    initialSlides.map((slide) => ({
-      ...slide,
-      media: slide.media === "image" ? "image" : "video",
-      image: slide.image || "",
-      videoFile: null,
-      imageFile: null,
-      posterFile: null,
-    }))
-  );
+  const [slides, setSlides] = useState<HeroSlide[]>(initialSlides);
   const [activeId, setActiveId] = useState(initialSlides[0]?.id || "");
-  const [editLang, setEditLang] = useState<Lang>(locale === "ar" ? "ar" : "en");
+  const [previewLang, setPreviewLang] = useState<Lang>(locale === "ar" ? "ar" : "en");
+  const [edit, setEdit] = useState<EditTarget | null>(null);
   const [autoplay, setAutoplay] = useState(initialPlayback.autoplay);
-  const [intervalSeconds, setIntervalSeconds] = useState(initialPlayback.intervalSeconds);
+  const [intervalSeconds, setIntervalSeconds] = useState(
+    Math.min(60, Math.max(1, initialPlayback.intervalSeconds || 7))
+  );
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
-  const dragRef = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
-  const overRef = useRef<string | null>(null);
+  const [removingId, setRemovingId] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const slidesRef = useRef(slides);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const kindRef = useRef<"image" | "video">("image");
+  const targetRef = useRef("");
+  const playRef = useRef({ autoplay, intervalSeconds });
+  slidesRef.current = slides;
+  playRef.current = { autoplay, intervalSeconds };
 
   const active = slides.find((slide) => slide.id === activeId) || slides[0];
-  const otherLang: Lang = editLang === "ar" ? "en" : "ar";
+  const activeIndex = Math.max(0, slides.findIndex((slide) => slide.id === active?.id));
 
-  function update(id: string, patch: Partial<Draft>) {
-    setSlides((current) =>
-      current.map((slide) => (slide.id === id ? { ...slide, ...patch } : slide))
-    );
+  useEffect(() => {
+    setEdit(null);
+  }, [activeId]);
+
+  function publish(next: HeroSlide[], playback = playRef.current) {
+    setSlides(next);
+    onUpdate?.(next, playback);
   }
 
-  function reorder(fromId: string, toId: string) {
-    if (!fromId || !toId || fromId === toId) return;
-    setSlides((current) => {
-      const from = current.findIndex((slide) => slide.id === fromId);
-      const to = current.findIndex((slide) => slide.id === toId);
-      if (from < 0 || to < 0) return current;
-      const next = [...current];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      return next;
-    });
+  function update(id: string, patch: Partial<HeroSlide>) {
+    publish(slides.map((slide) => (slide.id === id ? { ...slide, ...patch } : slide)));
   }
 
-  function markOver(id: string | null) {
-    overRef.current = id;
-    setOverId(id);
-  }
-
-  function onStripPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || event.pointerType === "mouse") return;
-    const card = (event.target as HTMLElement).closest<HTMLElement>("[data-slide-id]");
-    if (!card) return;
-    const id = card.dataset.slideId || "";
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      /* Synthetic events cannot capture the pointer. */
-    }
-    dragRef.current = { id, x: event.clientX, y: event.clientY, moved: false };
-  }
-
-  function onStripPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
-    if (!drag) return;
-    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8) return;
-    drag.moved = true;
-    setDraggingId(drag.id);
-    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-slide-id]");
-    markOver(hit?.dataset.slideId || null);
-  }
-
-  function onStripPointerUp() {
-    const drag = dragRef.current;
-    if (!drag) return;
-    if (drag.moved) reorder(drag.id, overRef.current || "");
-    setActiveId(drag.id);
-    dragRef.current = null;
-    setDraggingId(null);
-    markOver(null);
+  function move(id: string, direction: -1 | 1) {
+    const index = slides.findIndex((slide) => slide.id === id);
+    const to = index + direction;
+    if (index < 0 || to < 0 || to >= slides.length) return;
+    const next = [...slides];
+    const [item] = next.splice(index, 1);
+    next.splice(to, 0, item);
+    publish(next);
   }
 
   function addSlide() {
+    if (slides.length >= 8) return;
     const slide = emptySlide();
-    setSlides((current) => [...current, slide]);
+    publish([...slides, slide]);
     setActiveId(slide.id);
   }
 
-  function removeSlide(id: string) {
+  async function removeSlide(id: string) {
     if (slides.length < 2) return;
-    const next = slides.filter((slide) => slide.id !== id);
-    setSlides(next);
+    if (!confirm(t("heroConfirmRemove"))) return;
+    const slide = slides.find((item) => item.id === id);
+    if (!slide) return;
+    setRemovingId(id);
+    const res = await fetch("/api/hero/media", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slideId: id,
+        urls: [slide.video, slide.image, slide.poster].filter(Boolean),
+      }),
+    });
+    setRemovingId("");
+    if (!res.ok) {
+      setStatus("error");
+      pushToast("err", t("toastFailed"));
+      return;
+    }
+    const next = slides.filter((item) => item.id !== id);
+    publish(next);
     if (activeId === id) setActiveId(next[0]?.id || "");
+    setStatus("");
+    pushToast("ok", t("toastDeleted"));
   }
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    const videoTooLarge = slides.some((slide) => slide.videoFile && slide.videoFile.size > 80 * 1024 * 1024);
-    const imageTooLarge = slides.some((slide) => slide.imageFile && slide.imageFile.size > 8 * 1024 * 1024);
-    if (videoTooLarge || imageTooLarge) {
-      setStatus(videoTooLarge ? "too_large" : "image_too_large");
+  function addButton() {
+    if (!active || active.buttons.length >= 4) return;
+    const buttons = [...active.buttons, { label: { en: "", ar: "" }, href: "#gallery" }];
+    update(active.id, { buttons });
+    setEdit({ kind: "button", index: buttons.length - 1 });
+  }
+
+  function chooseFile(kind: "image" | "video") {
+    if (!active || uploading) return;
+    kindRef.current = kind;
+    targetRef.current = active.id;
+    const input = fileRef.current;
+    if (!input) return;
+    input.accept =
+      kind === "video"
+        ? "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+        : "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
+    input.value = "";
+    input.click();
+  }
+
+  async function onFile(file: File | null) {
+    const id = targetRef.current;
+    const kind = kindRef.current;
+    const slide = slides.find((item) => item.id === id);
+    if (!file || !slide) return;
+    if (kind === "video" && file.size > 80 * 1024 * 1024) {
+      setStatus("too_large");
+      return;
+    }
+    if (kind === "image" && file.size > 8 * 1024 * 1024) {
+      setStatus("image_too_large");
       return;
     }
     const data = new FormData();
-    data.set("autoplay", autoplay ? "1" : "0");
-    data.set("intervalSeconds", String(intervalSeconds));
-    data.set(
-      "slides",
-      JSON.stringify(
-        slides.map(({ videoFile: _video, imageFile: _image, posterFile: _poster, ...slide }) => slide)
-      )
+    data.set("file", file);
+    data.set("kind", kind);
+    data.set("slideId", id);
+    const previous = kind === "video" ? slide.video : slide.image;
+    if (previous) data.set("replace", previous);
+    if (kind === "video" && slide.image) data.append("drop", slide.image);
+    if (kind === "image" && slide.video) data.append("drop", slide.video);
+    if (kind === "image" && slide.poster) data.append("drop", slide.poster);
+    setUploading(true);
+    setStatus("");
+    const res = await fetch("/api/hero/media", { method: "POST", body: data });
+    setUploading(false);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setStatus(body.error || "error");
+      pushToast("err", t("heroError"));
+      return;
+    }
+    const saved = await res.json();
+    const url = String(saved.url || "");
+    const next = slidesRef.current.map((item) =>
+      item.id === id
+        ? kind === "video"
+          ? { ...item, media: "video" as const, video: url, image: "" }
+          : { ...item, media: "image" as const, image: url, video: "", poster: "" }
+        : item
     );
-    slides.forEach((slide) => {
-      if (slide.media !== "image" && slide.videoFile) data.set(`video:${slide.id}`, slide.videoFile);
-      if (slide.media === "image" && slide.imageFile) data.set(`image:${slide.id}`, slide.imageFile);
-      if (slide.media !== "image" && slide.posterFile) data.set(`poster:${slide.id}`, slide.posterFile);
-    });
+    publish(next);
+    setStatus("uploaded");
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    for (const slide of slides) {
+      for (const button of slide.buttons) {
+        const labeled = button.label.en.trim() || button.label.ar.trim();
+        if (labeled && !isSafeHref(button.href)) {
+          setStatus("bad_url");
+          return;
+        }
+      }
+    }
+    const payload = slides.map((slide) => ({
+      ...slide,
+      buttons: slide.buttons.filter(
+        (button) => button.label.en.trim() || button.label.ar.trim() || button.href.trim()
+      ),
+    }));
     setSaving(true);
     setStatus("");
-    const res = await fetch("/api/hero", { method: "POST", body: data });
+    const res = await fetch("/api/hero", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slides: payload, autoplay, intervalSeconds }),
+    });
     setSaving(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       setStatus(body.error || "error");
+      pushToast("err", t("heroError"));
       return;
     }
     const saved = await res.json();
-    setSlides(
-      (saved.heroSlides || []).map((slide: HeroSlide) => ({
-        ...slide,
-        videoFile: null,
-        imageFile: null,
-        posterFile: null,
-      }))
-    );
-    if (saved.heroPlayback) {
-      setAutoplay(saved.heroPlayback.autoplay !== false);
-      setIntervalSeconds(saved.heroPlayback.intervalSeconds || 7);
-    }
+    const next = (saved.heroSlides || payload) as HeroSlide[];
+    const playback: HeroPlayback = saved.heroPlayback || { autoplay, intervalSeconds };
+    setAutoplay(playback.autoplay !== false);
+    setIntervalSeconds(playback.intervalSeconds || intervalSeconds);
+    publish(next, playback);
+    if (active && !next.some((slide) => slide.id === active.id)) setActiveId(next[0]?.id || "");
     setStatus("saved");
+    pushToast("ok", t("heroSaved"));
   }
 
   function message(code: string) {
     if (code === "too_large") return t("heroTooLarge");
     if (code === "bad_type") return t("heroBadType");
-    if (code === "bad_poster") return t("heroBadPoster");
-    if (code === "poster_too_large") return t("heroPosterTooLarge");
     if (code === "bad_image") return t("heroBadImage");
     if (code === "image_too_large") return t("heroImageTooLarge");
     if (code === "bad_url") return t("heroBadUrl");
+    if (code === "uploaded") return t("heroUploaded");
     if (code === "saved") return t("heroSaved");
     return t("heroError");
   }
 
   if (!active) return null;
 
+  const title = active.title[previewLang];
+  const subtitle = active.subtitle[previewLang];
+  const editingButton = edit?.kind === "button" ? active.buttons[edit.index] : null;
+  const sheetTitle =
+    edit?.kind === "title"
+      ? t("heroEditTitle")
+      : edit?.kind === "subtitle"
+        ? t("heroEditSubtitle")
+        : edit?.kind === "button"
+          ? t("heroEditButton")
+          : "";
+
   return (
-    <form className="admin-form hero-desk" onSubmit={save}>
-      <div className="hero-desk-bar">
-        <label className="hero-desk-check">
-          <input
-            type="checkbox"
-            checked={autoplay}
-            onChange={(e) => setAutoplay(e.target.checked)}
+    <form className="hero-live-editor" onSubmit={save}>
+      <section className={`hero-live ${slides.length > 1 ? "has-dots" : ""}`} aria-label={t("heroTitle")}>
+        {active.media === "image" && (active.image || active.poster) ? (
+          <img className="fs-hero-video" src={playableMediaUrl(active.image || active.poster)} alt="" />
+        ) : active.media !== "image" && active.video ? (
+          <video
+            key={playableMediaUrl(active.video)}
+            className="fs-hero-video"
+            src={playableMediaUrl(active.video)}
+            poster={active.poster ? playableMediaUrl(active.poster) : undefined}
+            muted
+            autoPlay
+            playsInline
           />
-          <span>{t("heroAutoplay")}</span>
-        </label>
-        <label className="hero-desk-seconds">
-          <span>{t("heroInterval")}</span>
-          <input
-            type="number"
-            min={2}
-            max={120}
-            step={1}
-            disabled={!autoplay}
-            value={intervalSeconds}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              if (!Number.isFinite(next)) return;
-              setIntervalSeconds(Math.min(120, Math.max(2, Math.round(next))));
-            }}
-          />
-        </label>
-        <p>{autoplay ? t("heroAutoplayOn") : t("heroAutoplayOff")}</p>
-      </div>
+        ) : (
+          <div className="fs-hero-fallback hero-live-fallback" />
+        )}
+        <div className="fs-hero-scrim" />
+        {!hasBackground(active) && <p className="hero-live-empty">{t("heroEmpty")}</p>}
 
-      <section className="hero-desk-stage" aria-label={t("heroTitle")}>
-        <SlideMedia slide={active} playing />
-        <div className="hero-desk-scrim" />
-        <div className="hero-desk-tools">
-          <div className="media-choice" role="group" aria-label={t("slideMedia")}>
+        <div className="hero-live-bar">
+          <div className="hero-live-play">
             <button
               type="button"
-              className="hero-desk-glass"
-              aria-pressed={active.media !== "image"}
-              onClick={() => update(active.id, { media: "video" })}
+              role="switch"
+              className={`hero-live-switch${autoplay ? " is-on" : ""}`}
+              aria-checked={autoplay}
+              aria-label={t("heroAutoplay")}
+              onClick={() => {
+                const next = !autoplay;
+                setAutoplay(next);
+                onUpdate?.(slides, { autoplay: next, intervalSeconds });
+              }}
             >
-              {t("mediaVideo")}
+              <span />
             </button>
-            <button
-              type="button"
-              className="hero-desk-glass"
-              aria-pressed={active.media === "image"}
-              onClick={() => update(active.id, { media: "image" })}
-            >
-              {t("mediaImage")}
-            </button>
+            <span>{t("heroAutoplayShort")}</span>
           </div>
-          <div className="media-choice" role="group" aria-label={t("slideMedia")}>
-            <button
-              type="button"
-              className={`hero-desk-glass ${editLang === "en" ? "is-on" : ""}`}
-              aria-pressed={editLang === "en"}
-              onClick={() => setEditLang("en")}
-            >
-              {t("english")}
-            </button>
-            <button
-              type="button"
-              className={`hero-desk-glass ${editLang === "ar" ? "is-on" : ""}`}
-              aria-pressed={editLang === "ar"}
-              onClick={() => setEditLang("ar")}
-            >
-              {t("arabic")}
-            </button>
-          </div>
-          {slides.length > 1 && (
-            <button type="button" className="hero-desk-glass" onClick={() => removeSlide(active.id)}>
-              {t("removeSlide")}
-            </button>
+          {active.media === "image" ? (
+            <label className={`hero-live-seconds${autoplay ? "" : " is-off"}`}>
+              <input
+                type="range"
+                min={1}
+                max={60}
+                step={1}
+                disabled={!autoplay}
+                value={intervalSeconds}
+                aria-label={t("heroInterval")}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setIntervalSeconds(next);
+                  onUpdate?.(slides, { autoplay, intervalSeconds: next });
+                }}
+              />
+              <span>{t("heroSeconds", { n: intervalSeconds })}</span>
+            </label>
+          ) : (
+            <p className="hero-live-once">{t("heroVideoOnce")}</p>
           )}
-        </div>
-
-        <div className={`hero-desk-copy ${editLang === "ar" ? "is-ar" : ""}`}>
-          <span className="hero-desk-mark" aria-hidden />
-          <input
-            className="hero-desk-title"
-            dir={editLang === "ar" ? "rtl" : "ltr"}
-            value={active.title[editLang]}
-            placeholder={editLang === "ar" ? t("slideTitleAr") : t("slideTitleEn")}
-            onChange={(e) =>
-              update(active.id, { title: { ...active.title, [editLang]: e.target.value } })
-            }
-          />
-          <textarea
-            className="hero-desk-kicker"
-            dir={editLang === "ar" ? "rtl" : "ltr"}
-            rows={2}
-            value={active.subtitle[editLang]}
-            placeholder={editLang === "ar" ? t("slideSubAr") : t("slideSubEn")}
-            onChange={(e) =>
-              update(active.id, { subtitle: { ...active.subtitle, [editLang]: e.target.value } })
-            }
-          />
-          <button type="button" className="hero-desk-other" onClick={() => setEditLang(otherLang)}>
-            {otherLang === "ar" ? t("arabic") : t("english")}: {active.title[otherLang] || "—"}
-          </button>
-          <div className="hero-desk-actions">
-            {active.buttons.map((button, buttonIndex) => (
-              <div key={`${active.id}-btn-${buttonIndex}`} className="hero-desk-action">
-                <input
-                  className={`hero-desk-pill ${buttonIndex === 0 ? "is-solid" : ""}`}
-                  dir={editLang === "ar" ? "rtl" : "ltr"}
-                  value={button.label[editLang]}
-                  placeholder={editLang === "ar" ? t("buttonLabelAr") : t("buttonLabelEn")}
-                  onChange={(e) => {
-                    const buttons = active.buttons.map((item, i) =>
-                      i === buttonIndex
-                        ? { ...item, label: { ...item.label, [editLang]: e.target.value } }
-                        : item
-                    );
-                    update(active.id, { buttons });
-                  }}
-                />
-                <input
-                  className="hero-desk-href"
-                  value={button.href}
-                  placeholder={t("heroLink")}
-                  onChange={(e) => {
-                    const buttons = active.buttons.map((item, i) =>
-                      i === buttonIndex ? { ...item, href: e.target.value } : item
-                    );
-                    update(active.id, { buttons });
-                  }}
-                />
+          <div className="hero-live-tools">
+            <div className="hero-live-langs" role="group" aria-label={t("heroPreview")}>
+              <button type="button" aria-pressed={previewLang === "en"} onClick={() => setPreviewLang("en")}>
+                EN
+              </button>
+              <button type="button" aria-pressed={previewLang === "ar"} onClick={() => setPreviewLang("ar")}>
+                AR
+              </button>
+            </div>
+            {slides.length > 1 && (
+              <>
                 <button
                   type="button"
-                  className="hero-desk-x"
-                  aria-label={t("removeButton")}
-                  onClick={() =>
-                    update(active.id, {
-                      buttons: active.buttons.filter((_, i) => i !== buttonIndex),
-                    })
-                  }
+                  className="hero-live-icon hero-live-earlier"
+                  aria-label={t("heroEarlier")}
+                  disabled={activeIndex === 0}
+                  onClick={() => move(active.id, -1)}
                 >
-                  ×
+                  <Chevron dir="start" />
                 </button>
-              </div>
-            ))}
-            {active.buttons.length < 4 && (
+                <button
+                  type="button"
+                  className="hero-live-icon hero-live-later"
+                  aria-label={t("heroLater")}
+                  disabled={activeIndex === slides.length - 1}
+                  onClick={() => move(active.id, 1)}
+                >
+                  <Chevron dir="end" />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className={`hero-live-icon${active.media === "image" ? " is-on" : ""}`}
+              aria-pressed={active.media === "image"}
+              aria-label={t("mediaImage")}
+              disabled={uploading}
+              onClick={() => chooseFile("image")}
+            >
+              <ImageIcon />
+            </button>
+            <button
+              type="button"
+              className={`hero-live-icon${active.media !== "image" ? " is-on" : ""}`}
+              aria-pressed={active.media !== "image"}
+              aria-label={t("mediaVideo")}
+              disabled={uploading}
+              onClick={() => chooseFile("video")}
+            >
+              <VideoIcon />
+            </button>
+            {slides.length > 1 && (
               <button
                 type="button"
-                className="hero-desk-pill is-add"
-                onClick={() =>
-                  update(active.id, {
-                    buttons: [...active.buttons, { label: { en: "", ar: "" }, href: "#" }],
-                  })
-                }
+                className="hero-live-icon"
+                aria-label={t("removeSlide")}
+                aria-busy={removingId === active.id}
+                disabled={removingId === active.id}
+                onClick={() => removeSlide(active.id)}
               >
-                {t("addButton")}
+                {removingId === active.id ? <ButtonSpinner /> : <TrashIcon />}
+              </button>
+            )}
+            <button type="submit" className={`btn-primary hero-live-save${saving || uploading ? " is-busy" : ""}`} disabled={saving || uploading} aria-busy={saving || uploading}>
+              {(saving || uploading) && <ButtonSpinner />}
+              {t("heroSave")}
+            </button>
+          </div>
+        </div>
+
+        <div className="fs-hero-copy" dir={previewLang === "ar" ? "rtl" : "ltr"}>
+          <span className="fs-hero-mark" aria-hidden />
+          <div className="hero-live-line">
+            <h1 className={`fs-hero-title${title ? "" : " is-empty"}`}>{title || t("heroEditTitle")}</h1>
+            <button
+              type="button"
+              className="hero-pen"
+              aria-label={`${t("heroEdit")} ${t("heroEditTitle")}`}
+              onClick={() => setEdit({ kind: "title" })}
+            >
+              <PencilIcon />
+            </button>
+          </div>
+          <div className="hero-live-line is-sub">
+            <p className={`fs-hero-kicker${subtitle ? "" : " is-empty"}`}>{subtitle || t("heroEditSubtitle")}</p>
+            <button
+              type="button"
+              className="hero-pen"
+              aria-label={`${t("heroEdit")} ${t("heroEditSubtitle")}`}
+              onClick={() => setEdit({ kind: "subtitle" })}
+            >
+              <PencilIcon />
+            </button>
+          </div>
+          <div className="fs-hero-actions hero-live-actions">
+            {active.buttons.map((button, index) => {
+              const label = button.label[previewLang];
+              return (
+                <div key={`${active.id}-btn-${index}`} className="hero-live-action">
+                  <span className={index === 0 ? "btn-pill" : "btn-pill btn-pill-ghost"}>
+                    {label || t("heroEditButton")}
+                  </span>
+                  <button
+                    type="button"
+                    className="hero-pen"
+                    aria-label={`${t("heroEdit")} ${t("heroEditButton")}`}
+                    onClick={() => setEdit({ kind: "button", index })}
+                  >
+                    <PencilIcon />
+                  </button>
+                </div>
+              );
+            })}
+            {active.buttons.length < 4 && (
+              <button type="button" className="hero-pen hero-pen-add" aria-label={t("addButton")} onClick={addButton}>
+                <PlusIcon />
               </button>
             )}
           </div>
         </div>
 
-      </section>
+        {slides.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="fs-hero-arrow prev"
+              aria-label={`${t("slide")} ${((activeIndex - 1 + slides.length) % slides.length) + 1}`}
+              onClick={() => setActiveId(slides[(activeIndex - 1 + slides.length) % slides.length].id)}
+            >
+              <Chevron dir="start" />
+            </button>
+            <button
+              type="button"
+              className="fs-hero-arrow next"
+              aria-label={`${t("slide")} ${((activeIndex + 1) % slides.length) + 1}`}
+              onClick={() => setActiveId(slides[(activeIndex + 1) % slides.length].id)}
+            >
+              <Chevron dir="end" />
+            </button>
+          </>
+        )}
 
-      <div className="hero-desk-panel">
-        <div className="hero-desk-panel-row">
-          <div className="media-choice" role="group" aria-label={t("slideMedia")}>
+        <div className="hero-live-nav">
+          {slides.map((slide, index) => (
             <button
+              key={slide.id}
               type="button"
-              className="btn-primary"
-              aria-pressed={active.media !== "image"}
-              onClick={() => update(active.id, { media: "video" })}
-            >
-              {t("mediaVideo")}
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              aria-pressed={active.media === "image"}
-              onClick={() => update(active.id, { media: "image" })}
-            >
-              {t("mediaImage")}
-            </button>
-          </div>
-          {slides.length > 1 && (
-            <button type="button" className="btn-primary" onClick={() => removeSlide(active.id)}>
-              {t("removeSlide")}
+              className={`fs-hero-dot${slide.id === active.id ? " active" : ""}`}
+              aria-label={`${t("slide")} ${index + 1}`}
+              aria-current={slide.id === active.id}
+              onClick={() => setActiveId(slide.id)}
+            />
+          ))}
+          {slides.length < 8 && (
+            <button type="button" className="hero-live-plus" aria-label={t("addSlide")} onClick={addSlide}>
+              <PlusIcon />
             </button>
           )}
         </div>
-        {active.media === "image" ? (
-          <>
-            <label className="admin-file">
-              <span>{t("replaceFile")}</span>
-              <input
-                key={`${active.id}-image`}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                onChange={(e) => update(active.id, { imageFile: e.target.files?.[0] || null })}
-              />
-            </label>
-            {active.imageFile && <p className="hero-desk-picked">{active.imageFile.name}</p>}
-            <input
-              className="hero-desk-field"
-              placeholder={t("heroImageUrl")}
-              value={active.image}
-              onChange={(e) => update(active.id, { image: e.target.value })}
-            />
-          </>
-        ) : (
-          <>
-            <label className="admin-file">
-              <span>{t("replaceFile")}</span>
-              <input
-                key={`${active.id}-video`}
-                type="file"
-                accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                onChange={(e) => update(active.id, { videoFile: e.target.files?.[0] || null })}
-              />
-            </label>
-            {active.videoFile && <p className="hero-desk-picked">{active.videoFile.name}</p>}
-            <input
-              className="hero-desk-field"
-              placeholder={t("heroVideoUrl")}
-              value={active.video}
-              onChange={(e) => update(active.id, { video: e.target.value })}
-            />
-            <label className="admin-file">
-              <span>{t("heroPoster")}</span>
-              <input
-                key={`${active.id}-poster`}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                onChange={(e) => update(active.id, { posterFile: e.target.files?.[0] || null })}
-              />
-            </label>
-            {active.posterFile && <p className="hero-desk-picked">{active.posterFile.name}</p>}
-          </>
-        )}
-      </div>
 
-      <p className="hero-desk-hint">{t("dragHint")}</p>
-      <div
-        className="hero-desk-strip"
-        onPointerDown={onStripPointerDown}
-        onPointerMove={onStripPointerMove}
-        onPointerUp={onStripPointerUp}
-        onPointerCancel={onStripPointerUp}
-      >
-        {slides.map((slide, index) => (
+        {edit && (edit.kind !== "button" || editingButton) && (
           <div
-            key={slide.id}
-            data-slide-id={slide.id}
-            className={`hero-desk-thumb ${slide.id === active.id ? "is-active" : ""} ${
-              slide.id === draggingId ? "is-dragging" : ""
-            } ${slide.id === overId && slide.id !== draggingId ? "is-over" : ""}`}
-            draggable
-            onDragStart={(event) => {
-              event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("text/plain", slide.id);
-              setDraggingId(slide.id);
-            }}
-            onDragOver={(event) => {
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-              markOver(slide.id);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              const fromId = event.dataTransfer.getData("text/plain");
-              reorder(fromId, slide.id);
-              if (fromId) setActiveId(fromId);
-              setDraggingId(null);
-              markOver(null);
-            }}
-            onDragEnd={() => {
-              setDraggingId(null);
-              markOver(null);
-            }}
-            role="button"
-            tabIndex={0}
-            onClick={() => setActiveId(slide.id)}
-            aria-current={slide.id === active.id ? "true" : undefined}
-            aria-label={`${t("slide")} ${index + 1}`}
+            className="hero-edit"
+            role="dialog"
+            aria-modal="true"
+            aria-label={sheetTitle}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
+              if (event.key === "Escape") setEdit(null);
+              if (event.key === "Enter" && !(event.target instanceof HTMLTextAreaElement)) {
                 event.preventDefault();
-                setActiveId(slide.id);
+                setEdit(null);
               }
             }}
           >
-            <SlideMedia slide={slide} />
-            <span className="hero-desk-index">{index + 1}</span>
-            <span className="hero-desk-kind">
-              {slide.media === "image" ? t("mediaImage") : t("mediaVideo")}
-            </span>
+            <h2>{sheetTitle}</h2>
+            <p>{t("heroBoth")}</p>
+            {edit.kind === "title" && (
+              <>
+                <label>
+                  <span>{t("english")}</span>
+                  <input
+                    value={active.title.en}
+                    onChange={(event) => update(active.id, { title: { ...active.title, en: event.target.value } })}
+                  />
+                </label>
+                <label>
+                  <span>{t("arabic")}</span>
+                  <input
+                    dir="rtl"
+                    value={active.title.ar}
+                    onChange={(event) => update(active.id, { title: { ...active.title, ar: event.target.value } })}
+                  />
+                </label>
+              </>
+            )}
+            {edit.kind === "subtitle" && (
+              <>
+                <label>
+                  <span>{t("english")}</span>
+                  <textarea
+                    rows={3}
+                    value={active.subtitle.en}
+                    onChange={(event) =>
+                      update(active.id, { subtitle: { ...active.subtitle, en: event.target.value } })
+                    }
+                  />
+                </label>
+                <label>
+                  <span>{t("arabic")}</span>
+                  <textarea
+                    dir="rtl"
+                    rows={3}
+                    value={active.subtitle.ar}
+                    onChange={(event) =>
+                      update(active.id, { subtitle: { ...active.subtitle, ar: event.target.value } })
+                    }
+                  />
+                </label>
+              </>
+            )}
+            {edit.kind === "button" && editingButton && (
+              <>
+                <label>
+                  <span>{t("english")}</span>
+                  <input
+                    value={editingButton.label.en}
+                    onChange={(event) => {
+                      const buttons = active.buttons.map((item, index) =>
+                        index === edit.index
+                          ? { ...item, label: { ...item.label, en: event.target.value } }
+                          : item
+                      );
+                      update(active.id, { buttons });
+                    }}
+                  />
+                </label>
+                <label>
+                  <span>{t("arabic")}</span>
+                  <input
+                    dir="rtl"
+                    value={editingButton.label.ar}
+                    onChange={(event) => {
+                      const buttons = active.buttons.map((item, index) =>
+                        index === edit.index
+                          ? { ...item, label: { ...item.label, ar: event.target.value } }
+                          : item
+                      );
+                      update(active.id, { buttons });
+                    }}
+                  />
+                </label>
+                <label>
+                  <span>{t("heroLink")}</span>
+                  <input
+                    value={editingButton.href}
+                    onChange={(event) => {
+                      const buttons = active.buttons.map((item, index) =>
+                        index === edit.index ? { ...item, href: event.target.value } : item
+                      );
+                      update(active.id, { buttons });
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="hero-edit-remove"
+                  onClick={() => {
+                    update(active.id, {
+                      buttons: active.buttons.filter((_, index) => index !== edit.index),
+                    });
+                    setEdit(null);
+                  }}
+                >
+                  {t("removeButton")}
+                </button>
+              </>
+            )}
+            <button type="button" className="btn-primary hero-edit-done" onClick={() => setEdit(null)}>
+              {t("heroDone")}
+            </button>
           </div>
-        ))}
-        {slides.length < 8 && (
-          <button type="button" className="hero-desk-thumb hero-desk-add" onClick={addSlide}>
-            {t("addSlide")}
-          </button>
         )}
-      </div>
 
-      <button type="submit" className="btn-primary" disabled={saving}>
-        {saving ? t("heroUploading") : t("heroSave")}
-      </button>
+        <input
+          ref={fileRef}
+          className="hero-live-file"
+          type="file"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0] || null;
+            void onFile(file);
+          }}
+        />
+      </section>
       {status && (
-        <p className={`form-status ${status === "saved" ? "ok" : "err"}`}>{message(status)}</p>
+        <p className={`form-status ${status === "saved" || status === "uploaded" ? "ok" : "err"}`}>
+          {message(status)}
+        </p>
       )}
     </form>
   );

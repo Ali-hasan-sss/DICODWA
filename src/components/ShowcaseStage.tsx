@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { playableMediaUrl } from "@/lib/hero-slides";
 
 export type ShowcaseViewImage = {
   id: string;
@@ -49,9 +50,10 @@ export function ShowcaseStage({ kicker, title, text, images }: Props) {
           <figure className="showcase-stage">
             <Image
               key={current.id}
-              src={current.src}
+              src={playableMediaUrl(current.src)}
               alt={current.alt || title || "DICODWA"}
               fill
+              unoptimized={current.src.startsWith("/uploads/") || current.src.startsWith("/api/uploads/")}
               sizes="(max-width: 800px) 100vw, 62vw"
             />
             {current.caption && <figcaption className="showcase-caption">{current.caption}</figcaption>}
@@ -68,7 +70,13 @@ export function ShowcaseStage({ kicker, title, text, images }: Props) {
                   aria-label={image.alt || image.caption || title}
                   onClick={() => setActive(index)}
                 >
-                  <Image src={image.src} alt="" fill sizes="120px" />
+                  <Image
+                    src={playableMediaUrl(image.src)}
+                    alt=""
+                    fill
+                    unoptimized={image.src.startsWith("/uploads/") || image.src.startsWith("/api/uploads/")}
+                    sizes="120px"
+                  />
                 </button>
               ))}
             </div>

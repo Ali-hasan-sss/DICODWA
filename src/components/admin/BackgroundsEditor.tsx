@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
+import { ButtonSpinner, pushToast } from "@/components/Toast";
 import type { SectionBackground, SectionId } from "@/lib/types";
 
 type Draft = SectionBackground & {
@@ -80,6 +81,7 @@ export function BackgroundsEditor({ initialBackgrounds }: Props) {
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       setStatus(body.error || "error");
+      pushToast("err", t("toastFailed"));
       return;
     }
     const saved = await res.json();
@@ -92,6 +94,7 @@ export function BackgroundsEditor({ initialBackgrounds }: Props) {
       }))
     );
     setStatus("saved");
+    pushToast("ok", t("backgroundsSaved"));
   }
 
   function message(code: string) {
@@ -194,8 +197,9 @@ export function BackgroundsEditor({ initialBackgrounds }: Props) {
         </fieldset>
         );
       })}
-      <button type="submit" className="btn-primary" disabled={saving}>
-        {saving ? t("heroUploading") : t("backgroundsSave")}
+      <button type="submit" className={`btn-primary${saving ? " is-busy" : ""}`} disabled={saving} aria-busy={saving}>
+        {saving && <ButtonSpinner />}
+        {t("backgroundsSave")}
       </button>
       {status && (
         <p className={`form-status ${status === "saved" ? "ok" : "err"}`}>{message(status)}</p>

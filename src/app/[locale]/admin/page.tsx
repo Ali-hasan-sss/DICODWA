@@ -1,14 +1,22 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import type { Artwork, ContactMessage, HeroPlayback, HeroSlide, LocaleCopy, Order, SectionBackground, ShowcaseSection } from "@/lib/types";
-import { buildArtworkMedia, mediaToFormFields } from "@/lib/artwork-media";
+import { artworkClips } from "@/lib/artwork-media";
+import { playableMediaUrl } from "@/lib/hero-slides";
+import {
+  ArtworkPhotoField,
+  deleteRemovedArtworkPhotos,
+  deleteUnsavedArtworkPhotos,
+  type ArtworkPhoto,
+} from "@/components/admin/ArtworkPhotoField";
 import { BackgroundsEditor } from "@/components/admin/BackgroundsEditor";
 import { HeroSlidesEditor } from "@/components/admin/HeroSlidesEditor";
 import { ShowcaseEditor } from "@/components/admin/ShowcaseEditor";
 import { SiteCopyEditor } from "@/components/admin/SiteCopyEditor";
+import { ButtonSpinner, pushToast } from "@/components/Toast";
 
 const emptyForm = {
   id: "",
@@ -17,9 +25,7 @@ const emptyForm = {
   descEn: "",
   descAr: "",
   price: "",
-  image: "",
-  galleryImages: "",
-  galleryVideos: "",
+  photos: [] as ArtworkPhoto[],
   mediumEn: "",
   mediumAr: "",
   dimensions: "",
@@ -42,7 +48,13 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [form, setForm] = useState(emptyForm);
+  const [savedPhotoSrcs, setSavedPhotoSrcs] = useState<string[]>([]);
+  const [photoError, setPhotoError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
+  const [whatsappSaving, setWhatsappSaving] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
   const [heroPlayback, setHeroPlayback] = useState<HeroPlayback>({
     autoplay: true,
@@ -53,6 +65,7 @@ export default function AdminPage() {
   const [copy, setCopy] = useState<LocaleCopy | null>(null);
   const [whatsapp, setWhatsapp] = useState("");
   const [whatsappStatus, setWhatsappStatus] = useState("");
+  const closeArtworkRef = useRef<() => void>(() => {});
 
   const loadData = useCallback(async () => {
     const res = await fetch("/api/admin");
@@ -79,16 +92,33 @@ export default function AdminPage() {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!formOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") closeArtworkRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [formOpen]);
+
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setLoginError("");
+    setLoginBusy(true);
     const res = await fetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
     });
+    setLoginBusy(false);
     if (!res.ok) {
       setLoginError(t("invalidPassword"));
+      pushToast("err", t("invalidPassword"));
       return;
     }
     setPassword("");
@@ -105,7 +135,10 @@ export default function AdminPage() {
   }
 
   function editArtwork(art: Artwork) {
-    const fields = mediaToFormFields(art.media, art.image);
+    const clips = artworkClips(art);
+    const srcs = clips.flatMap((clip) => (clip.poster ? [clip.src, clip.poster] : [clip.src]));
+    setSavedPhotoSrcs(srcs);
+    setPhotoError("");
     setForm({
       id: art.id,
       titleEn: art.title.en,
@@ -113,9 +146,12 @@ export default function AdminPage() {
       descEn: art.description.en,
       descAr: art.description.ar,
       price: art.price ? String(art.price) : "",
-      image: art.image,
-      galleryImages: fields.galleryImages,
-      galleryVideos: fields.galleryVideos,
+      photos: clips.map((clip, index) => ({
+        id: `saved-${art.id}-${index}`,
+        type: clip.type,
+        src: clip.src,
+        ...(clip.poster ? { poster: clip.poster } : {}),
+      })),
       mediumEn: art.medium.en,
       mediumAr: art.medium.ar,
       dimensions: art.dimensions,
@@ -123,23 +159,46 @@ export default function AdminPage() {
       status: art.status,
       featured: art.featured,
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setFormOpen(true);
   }
+
+  function openArtworkForm() {
+    setSavedPhotoSrcs([]);
+    setPhotoError("");
+    setForm(emptyForm);
+    setFormOpen(true);
+  }
+
+  function closeArtworkForm() {
+    void deleteUnsavedArtworkPhotos(form.photos, savedPhotoSrcs);
+    setSavedPhotoSrcs([]);
+    setPhotoError("");
+    setForm(emptyForm);
+    setFormOpen(false);
+  }
+  closeArtworkRef.current = closeArtworkForm;
 
   async function saveArtwork(e: FormEvent) {
     e.preventDefault();
+    const cover = form.photos.find((photo) => photo.type === "image")?.src || "";
+    if (!cover) {
+      setPhotoError("missing");
+      pushToast("err", t("artworkNeedsPhoto"));
+      return;
+    }
+    setPhotoError("");
     setSaving(true);
-    const media = buildArtworkMedia(
-      form.image,
-      form.galleryImages,
-      form.galleryVideos
+    const media = form.photos.map((photo) =>
+      photo.type === "video"
+        ? { type: "video" as const, src: photo.src, ...(photo.poster ? { poster: photo.poster } : {}) }
+        : { type: "image" as const, src: photo.src }
     );
     const payload = {
       id: form.id || undefined,
       title: { en: form.titleEn, ar: form.titleAr },
       description: { en: form.descEn, ar: form.descAr },
       price: form.price.trim() ? Number(form.price) : null,
-      image: form.image,
+      image: cover,
       media,
       medium: { en: form.mediumEn, ar: form.mediumAr },
       dimensions: form.dimensions,
@@ -148,21 +207,38 @@ export default function AdminPage() {
       featured: form.featured,
     };
 
+    const editing = Boolean(form.id);
     const res = await fetch("/api/artworks/manage", {
-      method: form.id ? "PUT" : "POST",
+      method: editing ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     setSaving(false);
     if (res.ok) {
+      await deleteRemovedArtworkPhotos(
+        savedPhotoSrcs,
+        form.photos.flatMap((photo) => (photo.poster ? [photo.src, photo.poster] : [photo.src]))
+      );
+      setSavedPhotoSrcs([]);
       setForm(emptyForm);
+      setFormOpen(false);
       await loadData();
+      pushToast("ok", editing ? t("toastUpdated") : t("toastAdded"));
+    } else {
+      pushToast("err", t("toastFailed"));
     }
   }
 
   async function removeArtwork(id: string) {
     if (!confirm(t("confirmDelete"))) return;
-    await fetch(`/api/artworks/manage?id=${id}`, { method: "DELETE" });
+    setDeletingId(id);
+    const res = await fetch(`/api/artworks/manage?id=${id}`, { method: "DELETE" });
+    setDeletingId("");
+    if (!res.ok) {
+      pushToast("err", t("toastFailed"));
+      return;
+    }
+    pushToast("ok", t("toastDeleted"));
     await loadData();
   }
 
@@ -202,7 +278,9 @@ export default function AdminPage() {
   if (loading) {
     return (
       <div className="admin-page">
-        <p className="form-status">...</p>
+        <p className="form-status admin-loading">
+          <ButtonSpinner />
+        </p>
       </div>
     );
   }
@@ -223,7 +301,8 @@ export default function AdminPage() {
                 required
               />
             </label>
-            <button type="submit" className="btn-primary">
+            <button type="submit" className={`btn-primary${loginBusy ? " is-busy" : ""}`} disabled={loginBusy} aria-busy={loginBusy}>
+              {loginBusy && <ButtonSpinner />}
               {t("submit")}
             </button>
             {loginError && <p className="form-status err">{loginError}</p>}
@@ -245,7 +324,7 @@ export default function AdminPage() {
                 <button
                   key={item.id}
                   type="button"
-                  className={tab === item.id ? "active" : ""}
+                  className={`admin-nav-link${tab === item.id ? " active" : ""}`}
                   aria-current={tab === item.id ? "page" : undefined}
                   onClick={() => setTab(item.id)}
                 >
@@ -273,9 +352,12 @@ export default function AdminPage() {
 
       {tab === "hero" && heroSlides.length > 0 && (
         <HeroSlidesEditor
-          key={`${heroSlides.map((slide) => slide.id).join("-")}-${heroPlayback.autoplay}-${heroPlayback.intervalSeconds}`}
           initialSlides={heroSlides}
           initialPlayback={heroPlayback}
+          onUpdate={(slides, playback) => {
+            setHeroSlides(slides);
+            setHeroPlayback(playback);
+          }}
         />
       )}
 
@@ -284,7 +366,7 @@ export default function AdminPage() {
       )}
 
       {tab === "showcase" && showcase && (
-        <ShowcaseEditor key={showcase.images.map((image) => image.id).join("-")} initial={showcase} />
+        <ShowcaseEditor initial={showcase} onUpdate={setShowcase} />
       )}
 
       {tab === "texts" && copy && <SiteCopyEditor key={locale} initialCopy={copy} />}
@@ -296,18 +378,22 @@ export default function AdminPage() {
             onSubmit={async (e) => {
               e.preventDefault();
               setWhatsappStatus("");
+              setWhatsappSaving(true);
               const res = await fetch("/api/whatsapp", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ whatsapp }),
               });
               const body = await res.json().catch(() => ({}));
+              setWhatsappSaving(false);
               if (!res.ok) {
                 setWhatsappStatus(body.error || "error");
+                pushToast("err", body.error === "bad_number" ? t("whatsappBad") : t("whatsappError"));
                 return;
               }
               setWhatsapp(body.whatsapp || "");
               setWhatsappStatus("saved");
+              pushToast("ok", t("whatsappSaved"));
             }}
           >
             <h2 className="admin-block-title">{t("whatsappTitle")}</h2>
@@ -321,7 +407,8 @@ export default function AdminPage() {
                 onChange={(e) => setWhatsapp(e.target.value)}
               />
             </label>
-            <button type="submit" className="btn-primary">
+            <button type="submit" className={`btn-primary${whatsappSaving ? " is-busy" : ""}`} disabled={whatsappSaving} aria-busy={whatsappSaving}>
+              {whatsappSaving && <ButtonSpinner />}
               {t("whatsappSave")}
             </button>
             {whatsappStatus && (
@@ -334,18 +421,43 @@ export default function AdminPage() {
               </p>
             )}
           </form>
+          <div className="admin-works-bar">
+            <button type="button" className="btn-primary admin-save" onClick={openArtworkForm}>
+              {t("add")}
+            </button>
+          </div>
+          {formOpen && (
+          <div className="admin-modal-back" onClick={closeArtworkForm}>
+          <div
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="artwork-form-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+          <div className="admin-modal-head">
+            <h2 id="artwork-form-title">{form.id ? t("edit") : t("add")}</h2>
+            <button type="button" className="admin-modal-x" aria-label={t("cancel")} onClick={closeArtworkForm}>
+              ×
+            </button>
+          </div>
           <form id="artwork-form" className="admin-form" onSubmit={saveArtwork}>
-            <h2 className="admin-kicker">{form.id ? t("edit") : t("add")}</h2>
-            {form.image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="admin-cover-preview" src={form.image} alt="" />
-            )}
+            <ArtworkPhotoField
+              photos={form.photos}
+              savedSrcs={savedPhotoSrcs}
+              onChange={(photos) => {
+                setPhotoError("");
+                setForm({ ...form, photos });
+              }}
+            />
+            {photoError && <p className="form-status err">{t("artworkNeedsPhoto")}</p>}
             <div className="grid-2">
               <label className="admin-field">
                 <span>{t("titleEn")}</span>
                 <input
                   value={form.titleEn}
                   onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
+                  autoFocus
                   required
                 />
               </label>
@@ -390,38 +502,6 @@ export default function AdminPage() {
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                 />
               </label>
-              <label className="admin-field">
-                <span>{t("image")}</span>
-                <input
-                  value={form.image}
-                  onChange={(e) => setForm({ ...form, image: e.target.value })}
-                  required
-                />
-              </label>
-            </div>
-            <div className="grid-2">
-              <label className="admin-field">
-                <span>{t("galleryImages")}</span>
-                <textarea
-                  value={form.galleryImages}
-                  onChange={(e) =>
-                    setForm({ ...form, galleryImages: e.target.value })
-                  }
-                  rows={3}
-                />
-              </label>
-              <label className="admin-field">
-                <span>{t("galleryVideos")}</span>
-                <textarea
-                  value={form.galleryVideos}
-                  onChange={(e) =>
-                    setForm({ ...form, galleryVideos: e.target.value })
-                  }
-                  rows={3}
-                />
-              </label>
-            </div>
-            <div className="grid-2">
               <label className="admin-field">
                 <span>{t("mediumEn")}</span>
                 <input
@@ -470,7 +550,7 @@ export default function AdminPage() {
                   <option value="sold">{t("sold")}</option>
                 </select>
               </label>
-              <label className="admin-field" style={{ alignContent: "end" }}>
+              <label className="admin-field admin-check">
                 <span>{t("featured")}</span>
                 <input
                   type="checkbox"
@@ -481,27 +561,25 @@ export default function AdminPage() {
                 />
               </label>
             </div>
-            <div style={{ display: "flex", gap: 12 }}>
-              <button type="submit" className="btn-primary admin-save" disabled={saving}>
+            <div className="admin-actions">
+              <button type="submit" className={`btn-primary admin-save${saving ? " is-busy" : ""}`} disabled={saving} aria-busy={saving}>
+                {saving && <ButtonSpinner />}
                 {t("save")}
               </button>
-              {form.id && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => setForm(emptyForm)}
-                >
-                  {t("cancel")}
-                </button>
-              )}
+              <button type="button" className="btn-primary" onClick={closeArtworkForm}>
+                {t("cancel")}
+              </button>
             </div>
           </form>
+          </div>
+          </div>
+          )}
 
           <ul className="admin-works">
             {artworks.map((art) => (
               <li key={art.id} className="admin-work">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={art.image} alt="" />
+                <img src={playableMediaUrl(art.image)} alt="" />
                 <div className="admin-work-body">
                   <h3>{locale === "ar" ? art.title.ar : art.title.en}</h3>
                   <p>
@@ -512,7 +590,14 @@ export default function AdminPage() {
                     <button type="button" className="btn-primary" onClick={() => editArtwork(art)}>
                       {t("edit")}
                     </button>
-                    <button type="button" className="btn-primary" onClick={() => removeArtwork(art.id)}>
+                    <button
+                      type="button"
+                      className={`btn-primary${deletingId === art.id ? " is-busy" : ""}`}
+                      disabled={deletingId === art.id}
+                      aria-busy={deletingId === art.id}
+                      onClick={() => removeArtwork(art.id)}
+                    >
+                      {deletingId === art.id && <ButtonSpinner />}
                       {t("delete")}
                     </button>
                   </div>

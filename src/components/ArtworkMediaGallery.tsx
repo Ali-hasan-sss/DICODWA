@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { playableMediaUrl } from "@/lib/hero-slides";
 import type { ArtworkMedia } from "@/lib/types";
 
 type Props = {
@@ -11,8 +12,13 @@ type Props = {
   alt: string;
 };
 
-function isRemote(src: string) {
-  return src.startsWith("http://") || src.startsWith("https://");
+function isDirect(src: string) {
+  return (
+    src.startsWith("http://") ||
+    src.startsWith("https://") ||
+    src.startsWith("/uploads/") ||
+    src.startsWith("/api/uploads/")
+  );
 }
 
 function IconClose() {
@@ -114,8 +120,8 @@ export function ArtworkMediaGallery({ media, alt }: Props) {
               {current.type === "video" ? (
                 <video
                   key={current.src}
-                  src={current.src}
-                  poster={current.poster}
+                  src={playableMediaUrl(current.src)}
+                  poster={current.poster ? playableMediaUrl(current.poster) : undefined}
                   controls
                   autoPlay
                   playsInline
@@ -124,7 +130,7 @@ export function ArtworkMediaGallery({ media, alt }: Props) {
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={current.src}
+                  src={playableMediaUrl(current.src)}
                   alt={alt}
                   className="media-lightbox-media"
                 />
@@ -184,8 +190,8 @@ export function ArtworkMediaGallery({ media, alt }: Props) {
       >
         {current.type === "video" ? (
           <video
-            src={current.src}
-            poster={current.poster}
+            src={playableMediaUrl(current.src)}
+            poster={current.poster ? playableMediaUrl(current.poster) : undefined}
             muted
             playsInline
             preload="metadata"
@@ -193,13 +199,13 @@ export function ArtworkMediaGallery({ media, alt }: Props) {
           />
         ) : (
           <Image
-            src={current.src}
+            src={playableMediaUrl(current.src)}
             alt={alt}
             fill
             sizes="(max-width: 900px) 100vw, 55vw"
             className="media-main-media"
             priority
-            unoptimized={isRemote(current.src)}
+            unoptimized={isDirect(current.src)}
           />
         )}
         {current.type === "video" && (
@@ -230,9 +236,9 @@ export function ArtworkMediaGallery({ media, alt }: Props) {
                 <>
                   {item.poster ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.poster} alt="" />
+                    <img src={playableMediaUrl(item.poster)} alt="" />
                   ) : (
-                    <video src={item.src} muted playsInline preload="metadata" />
+                    <video src={playableMediaUrl(item.src)} muted playsInline preload="metadata" />
                   )}
                   <span className="media-thumb-play" aria-hidden>
                     ▶
@@ -240,7 +246,7 @@ export function ArtworkMediaGallery({ media, alt }: Props) {
                 </>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.src} alt="" />
+                <img src={playableMediaUrl(item.src)} alt="" />
               )}
             </button>
           ))}

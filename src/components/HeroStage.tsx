@@ -53,19 +53,37 @@ export function HeroStage({
     videoRefs.current.forEach((el, i) => {
       if (!el) return;
       el.muted = true;
-      if (i === index && !reduce) el.play().catch(() => {});
-      else el.pause();
+      if (i === index && !reduce) {
+        if (el.currentTime > 0.05) {
+          try {
+            el.currentTime = 0;
+          } catch {
+            /* Metadata may not be ready yet. */
+          }
+        }
+        el.play().catch(() => {});
+      } else {
+        el.pause();
+      }
     });
   }, [index, reduce, slides]);
 
   useEffect(() => {
     if (!autoplay || count < 2 || reduce) return;
-    const ms = Math.min(120, Math.max(2, intervalSeconds)) * 1000;
+    const slide = slides[index];
+    if (!slide || slide.media !== "image") return;
+    const ms = Math.min(60, Math.max(1, intervalSeconds)) * 1000;
     const timer = window.setTimeout(() => {
       setIndex((current) => (current + 1) % count);
     }, ms);
     return () => window.clearTimeout(timer);
-  }, [autoplay, count, reduce, index, intervalSeconds]);
+  }, [autoplay, count, reduce, index, intervalSeconds, slides]);
+
+  function finishVideo(slideIndex: number, video: HTMLVideoElement) {
+    if (slideIndex !== index || !autoplay || count < 2 || reduce) return;
+    if (!Number.isFinite(video.duration) || video.duration < 0.4) return;
+    setIndex((current) => (current + 1) % count);
+  }
 
   function go(next: number) {
     if (!count) return;
@@ -105,8 +123,8 @@ export function HeroStage({
               poster={slide.poster ? playableMediaUrl(slide.poster) : undefined}
               autoPlay={i === index}
               muted
-              loop
               playsInline
+              onEnded={(event) => finishVideo(i, event.currentTarget)}
               preload={i === index ? "auto" : "metadata"}
             />
           ) : (

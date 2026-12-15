@@ -15,7 +15,7 @@ export function normalizePlayback(raw: unknown): HeroPlayback {
   const source = raw && typeof raw === "object" ? (raw as Partial<HeroPlayback>) : {};
   const parsed = Number(source.intervalSeconds);
   const intervalSeconds = Number.isFinite(parsed)
-    ? Math.min(120, Math.max(2, Math.round(parsed)))
+    ? Math.min(60, Math.max(1, Math.round(parsed)))
     : DEFAULT_PLAYBACK.intervalSeconds;
   return {
     autoplay: source.autoplay !== false,

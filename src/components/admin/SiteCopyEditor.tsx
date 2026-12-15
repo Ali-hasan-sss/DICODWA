@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { ButtonSpinner, pushToast } from "@/components/Toast";
 import { copyLabel } from "@/lib/copy-labels";
 import type { Locale, LocaleCopy, MessageTree } from "@/lib/types";
 
@@ -55,10 +56,12 @@ export function SiteCopyEditor({ initialCopy }: Props) {
     setSaving(false);
     if (!res.ok) {
       setStatus("error");
+      pushToast("err", t("textsError"));
       return;
     }
     setCopy(await res.json());
     setStatus("saved");
+    pushToast("ok", t("textsSaved"));
   }
 
   const sectionTitle: Record<(typeof sections)[number], string> = {
@@ -137,8 +140,9 @@ export function SiteCopyEditor({ initialCopy }: Props) {
           </fieldset>
         );
       })}
-      <button type="submit" className="btn-primary" disabled={saving}>
-        {saving ? t("heroUploading") : t("textsSave")}
+      <button type="submit" className={`btn-primary${saving ? " is-busy" : ""}`} disabled={saving} aria-busy={saving}>
+        {saving && <ButtonSpinner />}
+        {t("textsSave")}
       </button>
       {status && (
         <p className={`form-status ${status === "saved" ? "ok" : "err"}`}>

@@ -5,6 +5,7 @@ import {
   upsertArtwork,
 } from "@/lib/store";
 import { isAdminAuthenticated } from "@/lib/auth";
+import { artworkImageSrcs, deleteArtworkFile } from "@/lib/artwork-files";
 import { buildArtworkMedia } from "@/lib/artwork-media";
 import type { Artwork } from "@/lib/types";
 import { artworkPrice } from "@/lib/whatsapp";
@@ -98,9 +99,15 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
   }
 
+  const artworks = await getArtworks();
+  const removed = artworks.find((item) => item.id === id);
   const ok = await deleteArtwork(id);
-  if (!ok) {
+  if (!ok || !removed) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const used = new Set((await getArtworks()).flatMap(artworkImageSrcs));
+  for (const src of artworkImageSrcs(removed)) {
+    if (!used.has(src)) await deleteArtworkFile(src);
   }
   return NextResponse.json({ ok: true });
 }

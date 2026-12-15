@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { Readable } from "node:stream";
+import type { Readable as NodeReadable } from "node:stream";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -19,6 +19,52 @@ const TYPES: Record<string, string> = {
 type Props = {
   params: Promise<{ path: string[] }>;
 };
+
+function openFileStream(file: string, signal: AbortSignal, start?: number, end?: number) {
+  const node: NodeReadable =
+    start === undefined ? createReadStream(file) : createReadStream(file, { start, end });
+  const stop = () => {
+    if (!node.destroyed) node.destroy();
+  };
+  node.on("error", () => stop());
+  if (signal.aborted) stop();
+  else signal.addEventListener("abort", stop, { once: true });
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      node.on("data", (chunk: Buffer | string) => {
+        if (signal.aborted) {
+          stop();
+          return;
+        }
+        try {
+          const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+          controller.enqueue(new Uint8Array(bytes));
+        } catch {
+          stop();
+        }
+      });
+      node.on("end", () => {
+        try {
+          controller.close();
+        } catch {
+          stop();
+        }
+      });
+      node.on("error", () => {
+        stop();
+        try {
+          controller.error(new Error("upload stream failed"));
+        } catch {
+          /* The browser already closed the response. */
+        }
+      });
+    },
+    cancel() {
+      stop();
+    },
+  });
+}
 
 export async function GET(request: Request, { params }: Props) {
   const { path: parts } = await params;
@@ -55,7 +101,7 @@ export async function GET(request: Request, { params }: Props) {
   };
   const range = request.headers.get("range");
   if (!range) {
-    return new NextResponse(Readable.toWeb(createReadStream(file)) as ReadableStream, {
+    return new NextResponse(openFileStream(file, request.signal), {
       headers: { ...headers, "Content-Length": String(size) },
     });
   }
@@ -70,7 +116,7 @@ export async function GET(request: Request, { params }: Props) {
     return new NextResponse(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
   }
   end = Math.min(end, size - 1);
-  return new NextResponse(Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream, {
+  return new NextResponse(openFileStream(file, request.signal, start, end), {
     status: 206,
     headers: {
       ...headers,

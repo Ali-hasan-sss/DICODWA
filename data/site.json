@@ -3,7 +3,7 @@
     {
       "id": "slide-default",
       "media": "video",
-      "video": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+      "video": "/api/uploads/hero/hero-video-slide-default-1797244149772.mov",
       "image": "",
       "poster": "",
       "title": {
@@ -21,20 +21,37 @@
             "ar": "استكشف المعرض"
           },
           "href": "#gallery"
-        },
+        }
+      ]
+    },
+    {
+      "id": "slide-mxoes6rn-9d7r",
+      "media": "video",
+      "video": "/api/uploads/hero/hero-video-slide-mxoes6rn-9d7r-1797321464620.mov",
+      "image": "",
+      "poster": "",
+      "title": {
+        "en": "",
+        "ar": ""
+      },
+      "subtitle": {
+        "en": "",
+        "ar": ""
+      },
+      "buttons": [
         {
           "label": {
-            "en": "About Us",
-            "ar": "من نحن"
+            "en": "",
+            "ar": ""
           },
-          "href": "#about"
+          "href": "#gallery"
         }
       ]
     }
   ],
   "heroPlayback": {
     "autoplay": true,
-    "intervalSeconds": 7
+    "intervalSeconds": 11
   },
   "backgrounds": [
     {
@@ -101,20 +118,8 @@
     },
     "images": [
       {
-        "id": "frame-studio",
-        "src": "/images/about-01.jpg",
-        "alt": {
-          "en": "Studio",
-          "ar": "الاستوديو"
-        },
-        "caption": {
-          "en": "",
-          "ar": ""
-        }
-      },
-      {
         "id": "frame-process",
-        "src": "/images/about-02.jpg",
+        "src": "/api/uploads/showcase/frame-frame-process-1797244227045.png",
         "alt": {
           "en": "Process",
           "ar": "تفاصيل العمل"
@@ -147,8 +152,20 @@
           "en": "",
           "ar": ""
         }
+      },
+      {
+        "id": "frame-mxoetp8u-u6ve",
+        "src": "/api/uploads/showcase/frame-frame-mxoetp8u-u6ve-1797321520053.png",
+        "alt": {
+          "en": "",
+          "ar": ""
+        },
+        "caption": {
+          "en": "",
+          "ar": ""
+        }
       }
     ]
   },
-  "whatsapp": ""
+  "whatsapp": "963994488858"
 }

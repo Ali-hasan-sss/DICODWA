@@ -6,6 +6,7 @@ import { routing } from "@/i18n/routing";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ParallaxEngine } from "@/components/ParallaxEngine";
+import { ToastViewport } from "@/components/Toast";
 
 type Props = {
   children: React.ReactNode;
@@ -59,6 +60,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       <main>{children}</main>
       <Footer />
       <ParallaxEngine />
+      <ToastViewport />
     </NextIntlClientProvider>
   );
 }

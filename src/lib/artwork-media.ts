@@ -1,5 +1,42 @@
 import type { Artwork, ArtworkMedia } from "./types";
 
+export type ArtworkClipData = {
+  type: "image" | "video";
+  src: string;
+  poster?: string;
+};
+
+export function artworkClips(artwork: Pick<Artwork, "image" | "media">): ArtworkClipData[] {
+  const items = (artwork.media || []).filter(
+    (item) => item.src && (item.type === "image" || item.type === "video")
+  );
+  if (items.length) {
+    return items.map((item) => ({
+      type: item.type,
+      src: item.src,
+      ...(item.poster ? { poster: item.poster } : {}),
+    }));
+  }
+  return artwork.image ? [{ type: "image", src: artwork.image }] : [];
+}
+
+export function artworkMediaSrcs(artwork: Pick<Artwork, "image" | "media">): string[] {
+  const srcs = new Set<string>();
+  if (artwork.image) srcs.add(artwork.image);
+  for (const clip of artworkClips(artwork)) {
+    srcs.add(clip.src);
+    if (clip.poster) srcs.add(clip.poster);
+  }
+  return [...srcs];
+}
+
+export function artworkPhotoSrcs(artwork: Pick<Artwork, "image" | "media">): string[] {
+  const images = artworkClips(artwork)
+    .filter((item) => item.type === "image")
+    .map((item) => item.src);
+  return images.length ? images : artwork.image ? [artwork.image] : [];
+}
+
 /** Resolve gallery items; always at least the cover image. */
 export function getArtworkMedia(artwork: Artwork): ArtworkMedia[] {
   if (artwork.media?.length) return artwork.media;

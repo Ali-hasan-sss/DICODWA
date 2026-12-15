@@ -9,17 +9,26 @@
       "en": "An abstract landscape exploring warm golds and deep shadows — a statement piece for modern interiors.",
       "ar": "منظر تجريدي يستكشف الذهبيات الدافئة والظلال العميقة — قطعة مميزة للمساحات العصرية."
     },
-    "price": 450,
+    "price": null,
     "currency": "usd",
-    "image": "/images/parallax-bg-01.jpg",
+    "image": "/images/parallax-bg-02.jpg",
     "media": [
-      { "type": "image", "src": "/images/parallax-bg-01.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-02.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-03.jpg" },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-02.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-01.jpg"
+      },
       {
         "type": "video",
         "src": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
         "poster": "/images/parallax-bg-01.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-03.jpg"
       }
     ],
     "medium": {
@@ -46,9 +55,18 @@
     "currency": "usd",
     "image": "/images/parallax-bg-02.jpg",
     "media": [
-      { "type": "image", "src": "/images/parallax-bg-02.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-04.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-01.jpg" }
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-02.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-04.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-01.jpg"
+      }
     ],
     "medium": {
       "en": "Mixed media on canvas",
@@ -74,8 +92,14 @@
     "currency": "usd",
     "image": "/images/parallax-bg-03.jpg",
     "media": [
-      { "type": "image", "src": "/images/parallax-bg-03.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-01.jpg" },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-03.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-01.jpg"
+      },
       {
         "type": "video",
         "src": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
@@ -106,9 +130,18 @@
     "currency": "usd",
     "image": "/images/parallax-bg-04.jpg",
     "media": [
-      { "type": "image", "src": "/images/parallax-bg-04.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-02.jpg" },
-      { "type": "image", "src": "/images/parallax-bg-03.jpg" }
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-04.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-02.jpg"
+      },
+      {
+        "type": "image",
+        "src": "/images/parallax-bg-03.jpg"
+      }
     ],
     "medium": {
       "en": "Acrylic & ink on canvas",

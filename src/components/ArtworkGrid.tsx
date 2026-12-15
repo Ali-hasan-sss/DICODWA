@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { getArtworkMedia } from "@/lib/artwork-media";
+import { playableMediaUrl } from "@/lib/hero-slides";
 import { artworkPrice } from "@/lib/whatsapp";
 import type { Artwork } from "@/lib/types";
 import { BuyButton } from "./BuyButton";
@@ -12,10 +13,15 @@ import { BuyButton } from "./BuyButton";
 function cardImages(art: Artwork): string[] {
   const images = getArtworkMedia(art)
     .filter((item) => item.type === "image")
-    .map((item) => item.src);
-  const list = images.length ? images : [art.image];
-  if (art.image && !list.includes(art.image)) return [art.image, ...list];
+    .map((item) => playableMediaUrl(item.src));
+  const cover = playableMediaUrl(art.image);
+  const list = images.length ? images : [cover];
+  if (cover && !list.includes(cover)) return [cover, ...list];
   return list;
+}
+
+function uploaded(src: string) {
+  return src.startsWith("/api/uploads/") || src.startsWith("/uploads/");
 }
 
 type Props = {
@@ -102,6 +108,7 @@ function ArtworkCard({
             src={active}
             alt=""
             fill
+            unoptimized={uploaded(active)}
             sizes="(max-width:768px) 100vw, 33vw"
             style={{ objectFit: "cover" }}
           />
@@ -121,7 +128,7 @@ function ArtworkCard({
               onMouseEnter={() => setActive(src)}
               onFocus={() => setActive(src)}
             >
-              <Image src={src} alt="" width={72} height={90} />
+              <Image src={src} alt="" width={72} height={90} unoptimized={uploaded(src)} />
             </button>
           ))}
         </div>

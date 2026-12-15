@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
+import { ButtonSpinner, pushToast } from "@/components/Toast";
 
 export function ContactForm() {
   const t = useTranslations("contact");
@@ -27,9 +28,11 @@ export function ContactForm() {
       });
       if (!res.ok) throw new Error("failed");
       setStatus("ok");
+      pushToast("ok", t("success"));
       form.reset();
     } catch {
       setStatus("err");
+      pushToast("err", t("error"));
     } finally {
       setLoading(false);
     }
@@ -52,8 +55,9 @@ export function ContactForm() {
           <span>{t("message")}</span>
           <textarea name="message" rows={5} required />
         </label>
-        <button type="submit" className="btn-pill" disabled={loading}>
-          {loading ? "..." : t("send")}
+        <button type="submit" className={`btn-pill${loading ? " is-busy" : ""}`} disabled={loading} aria-busy={loading}>
+          {loading && <ButtonSpinner />}
+          {t("send")}
         </button>
         {status === "ok" && <p className="form-status ok">{t("success")}</p>}
         {status === "err" && <p className="form-status err">{t("error")}</p>}
