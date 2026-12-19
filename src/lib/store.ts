@@ -3,6 +3,7 @@ import path from "path";
 import { normalizeBackgrounds } from "./backgrounds";
 import { normalizePlayback, normalizeSlides } from "./hero-slides";
 import { normalizeShowcase } from "./showcase";
+import { normalizeFilmUrl } from "./film";
 import { normalizeWhatsapp } from "./whatsapp";
 import type { Artwork, ContactMessage, Order, SiteSettings } from "./types";
 
@@ -108,6 +109,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         backgrounds?: unknown;
         heroPlayback?: unknown;
         whatsapp?: unknown;
+        filmUrl?: unknown;
       }
     >("site.json");
     return {
@@ -120,6 +122,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
           : undefined
       ),
       whatsapp: normalizeWhatsapp(data.whatsapp),
+      filmUrl: normalizeFilmUrl(data.filmUrl),
     };
   } catch {
     return {
@@ -128,6 +131,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       backgrounds: normalizeBackgrounds(null),
       showcase: normalizeShowcase(undefined),
       whatsapp: "",
+      filmUrl: "",
     };
   }
 }

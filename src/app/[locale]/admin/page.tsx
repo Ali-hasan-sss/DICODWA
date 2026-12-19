@@ -65,6 +65,9 @@ export default function AdminPage() {
   const [copy, setCopy] = useState<LocaleCopy | null>(null);
   const [whatsapp, setWhatsapp] = useState("");
   const [whatsappStatus, setWhatsappStatus] = useState("");
+  const [filmUrl, setFilmUrl] = useState("");
+  const [filmSaving, setFilmSaving] = useState(false);
+  const [filmStatus, setFilmStatus] = useState("");
   const closeArtworkRef = useRef<() => void>(() => {});
 
   const loadData = useCallback(async () => {
@@ -85,6 +88,7 @@ export default function AdminPage() {
     setShowcase(data.site?.showcase || null);
     setCopy(data.copy || null);
     setWhatsapp(data.site?.whatsapp || "");
+    setFilmUrl(data.site?.filmUrl || "");
     setLoading(false);
   }, []);
 
@@ -349,6 +353,54 @@ export default function AdminPage() {
             <h1>{current.title}</h1>
             <p>{current.hint}</p>
           </header>
+
+      {tab === "hero" && (
+        <form
+          className="admin-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setFilmStatus("");
+            setFilmSaving(true);
+            const res = await fetch("/api/film", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filmUrl }),
+            });
+            const body = await res.json().catch(() => ({}));
+            setFilmSaving(false);
+            if (!res.ok) {
+              setFilmStatus(body.error || "error");
+              pushToast("err", body.error === "bad_url" ? t("filmBad") : t("filmError"));
+              return;
+            }
+            setFilmUrl(body.filmUrl || "");
+            setFilmStatus("saved");
+            pushToast("ok", t("filmSaved"));
+          }}
+        >
+          <h2 className="admin-block-title">{t("filmTitle")}</h2>
+          <p className="form-status">{t("filmHelp")}</p>
+          <label className="admin-field">
+            <span>{t("filmLabel")}</span>
+            <input
+              value={filmUrl}
+              type="url"
+              inputMode="url"
+              placeholder="https://www.youtube.com/watch?v="
+              onChange={(event) => setFilmUrl(event.target.value)}
+            />
+          </label>
+          <button type="submit" className={`btn-primary${filmSaving ? " is-busy" : ""}`} disabled={filmSaving} aria-busy={filmSaving}>
+            {filmSaving && <ButtonSpinner />}
+            {t("filmSave")}
+          </button>
+          {filmStatus && (
+            <p className={`form-status ${filmStatus === "saved" ? "ok" : "err"}`}>
+              {filmStatus === "saved" ? t("filmSaved") : filmStatus === "bad_url" ? t("filmBad") : t("filmError")}
+            </p>
+          )}
+        </form>
+      )}
 
       {tab === "hero" && heroSlides.length > 0 && (
         <HeroSlidesEditor

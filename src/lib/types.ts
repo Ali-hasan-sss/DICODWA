@@ -113,6 +113,8 @@ export type SiteSettings = {
   showcase: ShowcaseSection;
   /** International WhatsApp number, digits only. Empty hides the inquiry button. */
   whatsapp: string;
+  /** YouTube link for the temporary homepage film. Empty hides the button. */
+  filmUrl: string;
 };
 
 export type MessageTree = {
