@@ -1,3 +1,4 @@
+import { PremiereFilm } from "@/components/PremiereFilm";
 import { whatsappHref } from "@/lib/whatsapp";
 
 const STUDIO_EMAIL = "info@dicodwa.com";
@@ -74,11 +75,7 @@ export function Premiere({ filmUrl, whatsapp }: Props) {
           <div className="premiere-copy-main">
             <h1>DICODWA</h1>
             <p className="premiere-lead">Luxury Handcrafted Wall Art</p>
-            <p className="premiere-by">
-              <span />
-              BY
-              <span />
-            </p>
+            <p className="premiere-by">by</p>
             <p className="premiere-sign">Dima Ali</p>
             {filmUrl ? <WatchLink href={filmUrl} className="premiere-watch premiere-watch-inline" /> : null}
           </div>
@@ -95,16 +92,7 @@ export function Premiere({ filmUrl, whatsapp }: Props) {
           </div>
         </div>
         <div className="premiere-film">
-          <video
-            className="premiere-video"
-            src="/images/short.mp4"
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            poster="/images/short-poster.jpg"
-          />
+          <PremiereFilm />
         </div>
         {filmUrl ? <WatchLink href={filmUrl} className="premiere-watch premiere-watch-mobile" /> : null}
       </div>
