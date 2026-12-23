@@ -4611,6 +4611,7 @@ body:has(.premiere) .site-footer {
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 0 28px;
   background: #f6f1e8;
 }
@@ -4723,9 +4724,7 @@ body:has(.premiere) .site-footer {
 }
 
 .premiere-social {
-  position: fixed;
-  left: 22px;
-  bottom: 18px;
+  position: static;
   z-index: 4;
   display: flex;
   align-items: center;
@@ -4831,11 +4830,11 @@ body:has(.premiere) .site-footer {
 
 @media (max-width: 860px) {
   .premiere {
-    height: auto;
+    height: 100dvh;
     min-height: 100dvh;
-    max-height: none;
-    overflow: visible;
-    padding-bottom: 52px;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding-bottom: 0;
   }
 
   .premiere-bar {
@@ -4853,17 +4852,18 @@ body:has(.premiere) .site-footer {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
-    min-height: calc(100dvh - 64px);
-    overflow: visible;
+    min-height: 0;
+    height: calc(100dvh - 64px);
+    overflow: hidden;
   }
 
   .premiere-film {
     position: relative;
     order: -1;
     width: 100%;
-    flex: 0 0 auto;
-    height: 75dvh;
-    min-height: 75dvh;
+    flex: 0 0 75%;
+    height: 75%;
+    min-height: 0;
     aspect-ratio: auto;
     inset: auto;
   }
@@ -4899,9 +4899,9 @@ body:has(.premiere) .site-footer {
     align-items: center;
     gap: 4px;
     order: -1;
-    margin: 0 0 16px;
+    margin: 0 0 6px;
     color: #4e3b16;
-    font-size: 0.98rem;
+    font-size: 0.92rem;
   }
 
   .premiere-watch-inline .premiere-play {
@@ -4929,11 +4929,13 @@ body:has(.premiere) .site-footer {
     width: 100%;
     max-width: none;
     height: auto;
-    flex: 1 1 auto;
-    min-height: max(0px, calc(25dvh - 64px));
+    flex: 1 1 25%;
+    min-height: 0;
+    height: 25%;
     text-align: center;
-    padding: 18px 22px;
+    padding: 4px 22px;
     transform: none;
+    overflow: hidden;
   }
 
   .premiere-video {
@@ -4944,8 +4946,8 @@ body:has(.premiere) .site-footer {
   }
 
   .premiere-by {
-    margin-top: 8px;
-    font-size: 15px;
+    margin-top: 2px;
+    font-size: 14px;
   }
 
   .premiere-copy h1,
@@ -4959,18 +4961,16 @@ body:has(.premiere) .site-footer {
   }
 
   .premiere-lead {
-    margin-top: 8px;
+    margin-top: 2px;
     font-size: 1.15rem;
   }
 
   .premiere-sign {
-    margin-top: 2px;
+    margin-top: 0;
     font-size: 3.3rem;
   }
 
   .premiere-social {
-    left: 18px;
-    bottom: 16px;
     gap: 14px;
   }
 }

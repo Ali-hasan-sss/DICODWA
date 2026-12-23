@@ -1,3 +1,4 @@
+import { PremiereCopyFit } from "@/components/PremiereCopyFit";
 import { PremiereFilm } from "@/components/PremiereFilm";
 import { whatsappHref } from "@/lib/whatsapp";
 
@@ -67,8 +68,20 @@ export function Premiere({ filmUrl, whatsapp }: Props) {
 
   return (
     <div className="premiere" dir="ltr">
+      <PremiereCopyFit />
       <header className="premiere-bar">
         <img className="premiere-mark" src="/images/monogram.png" alt="DICODWA" />
+        <div className="premiere-social">
+          {chat ? (
+            <a className="premiere-wa" href={chat} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
+              <WhatsAppIcon />
+            </a>
+          ) : null}
+          {chat ? <span className="premiere-social-rule" aria-hidden /> : null}
+          <a className="premiere-mail" href={`mailto:${STUDIO_EMAIL}`} aria-label="Email">
+            <MailIcon />
+          </a>
+        </div>
       </header>
       <div className="premiere-stage">
         <div className="premiere-copy">
@@ -83,17 +96,6 @@ export function Premiere({ filmUrl, whatsapp }: Props) {
         <div className="premiere-film">
           <PremiereFilm />
         </div>
-      </div>
-      <div className="premiere-social">
-        {chat ? (
-          <a className="premiere-wa" href={chat} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
-            <WhatsAppIcon />
-          </a>
-        ) : null}
-        {chat ? <span className="premiere-social-rule" aria-hidden /> : null}
-        <a className="premiere-mail" href={`mailto:${STUDIO_EMAIL}`} aria-label="Email">
-          <MailIcon />
-        </a>
       </div>
     </div>
   );
