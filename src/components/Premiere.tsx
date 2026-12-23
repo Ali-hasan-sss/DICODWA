@@ -79,22 +79,21 @@ export function Premiere({ filmUrl, whatsapp }: Props) {
             <p className="premiere-sign">Dima Ali</p>
             {filmUrl ? <WatchLink href={filmUrl} className="premiere-watch premiere-watch-inline" /> : null}
           </div>
-          <div className="premiere-social">
-            {chat ? (
-              <a className="premiere-wa" href={chat} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
-                <WhatsAppIcon />
-              </a>
-            ) : null}
-            {chat ? <span className="premiere-social-rule" aria-hidden /> : null}
-            <a className="premiere-mail" href={`mailto:${STUDIO_EMAIL}`} aria-label="Email">
-              <MailIcon />
-            </a>
-          </div>
         </div>
         <div className="premiere-film">
           <PremiereFilm />
         </div>
-        {filmUrl ? <WatchLink href={filmUrl} className="premiere-watch premiere-watch-mobile" /> : null}
+      </div>
+      <div className="premiere-social">
+        {chat ? (
+          <a className="premiere-wa" href={chat} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
+            <WhatsAppIcon />
+          </a>
+        ) : null}
+        {chat ? <span className="premiere-social-rule" aria-hidden /> : null}
+        <a className="premiere-mail" href={`mailto:${STUDIO_EMAIL}`} aria-label="Email">
+          <MailIcon />
+        </a>
       </div>
     </div>
   );
